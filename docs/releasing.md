@@ -1,4 +1,4 @@
-# Releasing CopperBrief
+# Releasing Chat2PCB
 
 1. Review the diff against the last public commit and the source allowlist. Exclude captures, project data, research kits, proprietary models, local paths and credentials. Keep the original copyright and regenerate the bundled dependency notices.
 2. Pick an unused prerelease version. Align package, lockfile, plugin, runtime version, README links, notes and metadata. Keep the client and marketplace identifiers stable.

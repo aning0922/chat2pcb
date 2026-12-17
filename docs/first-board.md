@@ -30,7 +30,7 @@ Run `./jlc-eda design-board board.json` again. Check source.html and source.json
 
 ## 3. Route and verify
 
-Full routing currently targets Apple silicon. Obtain [easyeda-agent v1.26.1](https://github.com/zhoushoujianwork/easyeda-agent/releases/tag/v1.26.1) separately. Use the executable easyeda_darwin_arm64. Check its SHA-256 against the [pinned digest](https://github.com/aning0922/copperbrief/blob/v0.12.0-alpha.1/src/board-solve.mjs) before granting execution permission with `chmod +x "$JLCEDA_PLACEMENT_ENGINE"`. Install uv and cache the Python dependencies while online. The CAM scripts run offline.
+Full routing currently targets Apple silicon. Obtain [easyeda-agent v1.26.1](https://github.com/zhoushoujianwork/easyeda-agent/releases/tag/v1.26.1) separately. Use the executable easyeda_darwin_arm64. Check its SHA-256 against the [pinned digest](https://github.com/aning0922/chat2pcb/blob/v0.12.0-alpha.2/src/board-solve.mjs) before granting execution permission with `chmod +x "$JLCEDA_PLACEMENT_ENGINE"`. Install uv and cache the Python dependencies while online. The CAM scripts run offline.
 
 ```sh
 export JLCEDA_PLACEMENT_ENGINE="/absolute/path/easyeda_darwin_arm64"
@@ -52,4 +52,4 @@ Treat a run as software-verified only with `status: "verified"` and complete mat
 
 The launcher keeps separate profiles in `~/.jlc-eda/clients`. Use `JLC_EDA_CONFIG_DIR` to choose an isolated location. For example, `./jlc-eda setup dsh` previews a profile and `./jlc-eda remove dsh --apply` removes a managed one. Restart after a version or path change. For a background-only session set `JLC_EDA_HEADLESS_ONLY=1` for both setup and start. Interactive steps may remain pending.
 
-Existing clones can update their remote with `git remote set-url origin https://github.com/aning0922/copperbrief.git`. The [old release](https://github.com/aning0922/copperbrief/releases/tag/v0.11.0-alpha.3) retains its original asset names.
+Existing clones can update their remote with `git remote set-url origin https://github.com/aning0922/chat2pcb.git`. Existing downloads for [CopperBrief](https://github.com/aning0922/chat2pcb/releases/tag/v0.12.0-alpha.1) and [codex-jlc-eda](https://github.com/aning0922/chat2pcb/releases/tag/v0.11.0-alpha.3) retain their original filenames.

@@ -1,7 +1,7 @@
 {
   "name": "jlc-eda-alpha",
   "interface": {
-    "displayName": "CopperBrief Alpha"
+    "displayName": "Chat2PCB Alpha"
   },
   "plugins": [
     {

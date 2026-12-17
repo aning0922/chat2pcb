@@ -1,9 +1,9 @@
 {
-  "name": "copperbrief",
-  "version": "0.12.0-alpha.1",
+  "name": "chat2pcb",
+  "version": "0.12.0-alpha.2",
   "private": true,
   "type": "module",
-  "description": "Turn a low-voltage PCB brief into an editable JLCEDA Pro project and fabrication files with your AI agent. Local CLI and MCP for two-layer DIY boards.",
+  "description": "AI-powered PCB design for JLCEDA Pro. Turn natural language into editable schematics, PCB layouts and fabrication files. Works with Codex, Claude Code and DeepSeek Harness (dsh).",
   "engines": {
     "node": ">=20"
   },
@@ -30,5 +30,5 @@
     "zod-to-json-schema": "3.25.2"
   },
   "license": "MIT",
-  "repository": "github:aning0922/copperbrief"
+  "repository": "github:aning0922/chat2pcb"
 }

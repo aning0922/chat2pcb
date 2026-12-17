@@ -1,4 +1,4 @@
-# CopperBrief roadmap
+# Chat2PCB roadmap
 
 | Stage | What needs to work |
 | --- | --- |

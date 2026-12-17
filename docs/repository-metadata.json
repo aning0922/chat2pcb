@@ -1,9 +1,9 @@
 {
-  "suggestedName": "copperbrief",
+  "suggestedName": "chat2pcb",
   "owner": "aning0922",
   "ownerStatus": "confirmed repository owner",
-  "descriptionZh": "用熟悉的 AI 助手设计低压双层小板，生成可编辑的嘉立创 EDA 专业版工程与打样资料。",
-  "descriptionEn": "Turn a low-voltage PCB brief into an editable JLCEDA Pro project and fabrication files with your AI agent. Local CLI and MCP for two-layer DIY boards.",
+  "descriptionZh": "嘉立创 EDA 专业版 AI 画板助手，从对话到打样。",
+  "descriptionEn": "AI-powered PCB design for JLCEDA Pro. Turn natural language into editable schematics, PCB layouts and fabrication files. Works with Codex, Claude Code and DeepSeek Harness (dsh).",
   "topics": [
     "pcb",
     "pcb-design",
@@ -18,16 +18,22 @@
     "macos",
     "codex",
     "claude-code",
-    "deepseek"
+    "deepseek",
+    "ai",
+    "ai-agents",
+    "pcb-layout",
+    "pcb-routing",
+    "schematic",
+    "chat2pcb"
   ],
   "website": null,
-  "releaseTag": "v0.12.0-alpha.1",
-  "releaseTitleZh": "CopperBrief 0.12.0-alpha.1 · DIY 双层小板",
-  "releaseTitleEn": "CopperBrief 0.12.0-alpha.1 · Two-layer DIY boards",
+  "releaseTag": "v0.12.0-alpha.2",
+  "releaseTitleZh": "Chat2PCB 0.12.0-alpha.2 · 嘉立创 EDA 专业版 AI 画板助手",
+  "releaseTitleEn": "Chat2PCB 0.12.0-alpha.2 · AI PCB Design for JLCEDA Pro",
   "prerelease": true,
   "publishStatus": "Alpha developer preview; release and Actions pages provide remote status",
-  "repositoryUrl": "https://github.com/aning0922/copperbrief",
-  "issuesUrl": "https://github.com/aning0922/copperbrief/issues",
-  "privateReportingUrl": "https://github.com/aning0922/copperbrief/security/advisories/new",
-  "actionsUrl": "https://github.com/aning0922/copperbrief/actions"
+  "repositoryUrl": "https://github.com/aning0922/chat2pcb",
+  "issuesUrl": "https://github.com/aning0922/chat2pcb/issues",
+  "privateReportingUrl": "https://github.com/aning0922/chat2pcb/security/advisories/new",
+  "actionsUrl": "https://github.com/aning0922/chat2pcb/actions"
 }

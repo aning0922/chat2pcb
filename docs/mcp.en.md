@@ -1,4 +1,4 @@
-# CopperBrief · MCP
+# Chat2PCB · MCP
 
 ## MCP call examples
 
@@ -69,7 +69,7 @@ The result contains `reportPath` and `manifestPath` for the manufacturing report
 
 ## Tool directory
 
-These are **all 37 MCP tools**. Project reads use the session and project IDs returned by the running service. Work-copy tools also use `workDirectory` and the related sheet, schematic and PCB IDs for the same board. `circuit` is the structured input assembled from actual parts, pins and connections. When a `requestId` is required, reuse it to verify that same operation. Use `tools/list` for the running server’s full required fields and enumerations. [JSON Schema](https://github.com/aning0922/copperbrief/blob/v0.12.0-alpha.1/tests/fixtures/public-tools.json)
+These are **all 37 MCP tools**. Project reads use the session and project IDs returned by the running service. Work-copy tools also use `workDirectory` and the related sheet, schematic and PCB IDs for the same board. `circuit` is the structured input assembled from actual parts, pins and connections. When a `requestId` is required, reuse it to verify that same operation. Use `tools/list` for the running server’s full required fields and enumerations. [JSON Schema](https://github.com/aning0922/chat2pcb/blob/v0.12.0-alpha.2/tests/fixtures/public-tools.json)
 
 ### Environment and project inspection (9)
 

@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 260" width="1080" height="260" role="img" aria-labelledby="title desc">
-  <title id="title">CopperBrief · Low-pass filter plan</title>
+  <title id="title">Chat2PCB · Low-pass filter plan</title>
   <desc id="desc">The offline filter example connects a 10 kilohm resistor from input to output and a 10 nanofarad capacitor from output to ground. Three test points expose the nets. This is a schematic, not a layout.</desc>
   <defs>
     <pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#295356"/></pattern>

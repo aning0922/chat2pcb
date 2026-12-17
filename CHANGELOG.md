@@ -1,5 +1,9 @@
 # 变更记录 / Changelog
 
+## 0.12.0-alpha.2 · Chat2PCB · 2026-12-17
+
+- Rename CopperBrief to Chat2PCB across the repository, documentation, client display names and ZIP files. The CLI, MCP interface, design algorithms and dependencies are unchanged. [Upgrade notes](docs/releases/0.12.0-alpha.2.md)
+
 ## 0.12.0-alpha.1 · CopperBrief · 2026-12-17
 
 - Rename the project and archives. Keep the jlc-eda launcher, client profiles, marketplace ID and MCP names. [Upgrade guide](README.md#upgrading).

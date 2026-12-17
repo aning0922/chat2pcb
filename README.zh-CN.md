@@ -1,20 +1,20 @@
-# CopperBrief · DIY 小板助手
+# Chat2PCB · AI 画板助手
 
-**和常用的 AI 助手说清用途和尺寸，拿到能在嘉立创 EDA 专业版里继续修改的小板工程。**
+**从一句需求到可编辑的 PCB 工程。** 和 AI 助手说清用途和尺寸，在嘉立创 EDA 专业版里继续修改设计。
 
-[English](README.md) · [下载运行包](https://github.com/aning0922/copperbrief/releases/download/v0.12.0-alpha.1/copperbrief-0.12.0-alpha.1-runtime.zip) · [中文操作手册](QUICKSTART.md) · [MCP 工具](docs/mcp.zh-CN.md) · [参与贡献](CONTRIBUTING.md)
+[English](README.md) · [下载运行包](https://github.com/aning0922/chat2pcb/releases/download/v0.12.0-alpha.2/chat2pcb-0.12.0-alpha.2-runtime.zip) · [中文操作手册](QUICKSTART.md) · [MCP 工具](docs/mcp.zh-CN.md) · [参与贡献](CONTRIBUTING.md)
 
 > 我想给 3.3 V 信号做一块 1.6 kHz 低通滤波板，最多 28 × 18 mm。左边输入，右边输出，留好测试点。先给我看方案。
 
 ![滤波板离线方案，串联 10 kΩ 电阻，输出端接 10 nF 电容到地，三条网络各留一个测试点](docs/assets/workflow.svg)
 
-助手可以追问信号源内阻、后级负载等条件，再让 CopperBrief 试算。对已支持的双层低压小板，工具还能在独立副本里生成原理图和 PCB，保存关闭后重新打开工程，对照导出的铜层和钻孔复核。
+助手可以追问信号源内阻、后级负载等条件，再让 Chat2PCB 试算。对已支持的双层低压小板，工具还能在独立副本里生成原理图和 PCB，保存关闭后重新打开工程，对照导出的铜层和钻孔复核。
 
-**预览版 · 0.12.0-alpha.1** · [MIT](LICENSE) · 本地 CLI 与 MCP · Codex CLI、Claude Code、dsh
+**预览版 · 0.12.0-alpha.2** · [MIT](LICENSE) · 本地 CLI 与 MCP · Codex CLI、Claude Code、dsh
 
 ## 先离线跑一次
 
-安装 **Node.js 20 或更新版本**，把[运行包](https://github.com/aning0922/copperbrief/releases/tag/v0.12.0-alpha.1)完整解压到新目录，在该目录打开终端。第一次试算无需助手、编辑器或账号。
+安装 **Node.js 20 或更新版本**，把[运行包](https://github.com/aning0922/chat2pcb/releases/tag/v0.12.0-alpha.2)完整解压到新目录，在该目录打开终端。第一次试算无需助手、编辑器或账号。
 
 ```sh
 ./jlc-eda design-board examples/design-board/filter.json
@@ -44,11 +44,11 @@ npm run build
 | Claude Code | `./jlc-eda setup claude --apply` | `./jlc-eda start claude` |
 | DeepSeek Harness | `./jlc-eda setup dsh --apply` | `./jlc-eda start dsh` |
 
-让助手调用 `jlc_eda_doctor`，确认版本为 `0.12.0-alpha.1`，工具数为 **37**，且 `editorConnected: true`。其他 stdio 客户端可以用 `jlc-eda` 的绝对路径启动，参数为 `mcp`。[调用示例与工具目录](docs/mcp.zh-CN.md)
+让助手调用 `jlc_eda_doctor`，确认版本为 `0.12.0-alpha.2`，工具数为 **37**，且 `editorConnected: true`。其他 stdio 客户端可以用 `jlc-eda` 的绝对路径启动，参数为 `mcp`。[调用示例与工具目录](docs/mcp.zh-CN.md)
 
 **新建小板使用 CLI。** 告诉能执行终端命令的助手运行目录，再试着这样说。仅接入 MCP 时，可自行试算并把结果交给助手。
 
-> 参考 CopperBrief 的 panel.json，做一块接 I²C 传感器、SPI 屏和按键的小板，电源口靠左。先问清缺少的电气条件，用 design-board 的 plan 模式试算。把引脚表和电流预算发给我看，先别写工程。
+> 参考 Chat2PCB 的 panel.json，做一块接 I²C 传感器、SPI 屏和按键的小板，电源口靠左。先问清缺少的电气条件，用 design-board 的 plan 模式试算。把引脚表和电流预算发给我看，先别写工程。
 
 ## 从试算到打样资料
 
@@ -68,11 +68,11 @@ dev.52 从空白模板生成过一块双层计时板。重开后核对了 **14 �
 
 ## 从旧版升级
 
-原名 **codex-jlc-eda**。启动命令仍是 `./jlc-eda`，插件名仍为 `jlc-eda`，MCP 工具保留 `jlc_eda_` 前缀。先在旧版完成未决任务。新版单独解压，在新目录重新执行所选助手的 setup 并重启，只启用一份服务。可用 `./jlc-eda status` 检查配置是否过期。[更新说明](docs/releases/0.12.0-alpha.1.md)
+Chat2PCB 曾用名为 **CopperBrief** 和 **codex-jlc-eda**。启动命令仍是 `./jlc-eda`，插件名仍为 `jlc-eda`，MCP 工具保留 `jlc_eda_` 前缀。先在旧版完成未决任务。新版单独解压，在新目录重新执行所选助手的 setup 并重启，只启用一份服务。可用 `./jlc-eda status` 检查配置是否过期。[更新说明](docs/releases/0.12.0-alpha.2.md)
 
 ## 一起改进
 
-如果试算遗漏了某个约束，欢迎附上最小虚构需求、预期结果与版本[提交问题](https://github.com/aning0922/copperbrief/issues)。测试方法和提交要求见[贡献指南](CONTRIBUTING.md)。
+如果试算遗漏了某个约束，欢迎附上最小虚构需求、预期结果与版本[提交问题](https://github.com/aning0922/chat2pcb/issues)。测试方法和提交要求见[贡献指南](CONTRIBUTING.md)。
 
 工具结果可能传给 AI 服务商，查料可能访问嘉立创服务。请勿在公开反馈中附私人电路和日志。[私密安全报告](SECURITY.md) · [第三方声明](THIRD_PARTY_NOTICES.txt) · [变更记录](CHANGELOG.md)
 

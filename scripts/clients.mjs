@@ -141,7 +141,7 @@ async function engineInfo() {
 async function main() {
   if (action === '--version') return console.log(version);
   if (['help','--help','-h'].includes(action)) {
-    return console.log('CopperBrief · 嘉立创小板助手 '+version+'  ·  Node.js 20+\n'+
+    return console.log('Chat2PCB · AI 画板助手 '+version+'  ·  Node.js 20+\n'+
       '  ./jlc-eda doctor                    检查环境和连接\n'+
       '  ./jlc-eda setup codex|claude|dsh    预览配置，加 --apply 安装或更新\n'+
       '  ./jlc-eda status                    查看三个独立配置\n'+

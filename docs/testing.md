@@ -19,7 +19,7 @@
 
 ```sh
 PROJECT_ROOT="$(pwd -P)"
-node -e 'if(require("./package.json").name!=="copperbrief") process.exit(1)'
+node -e 'if(require("./package.json").name!=="chat2pcb") process.exit(1)'
 npm --prefix "$PROJECT_ROOT" ci --ignore-scripts --no-audit --no-fund
 npm --prefix "$PROJECT_ROOT" test
 npm --prefix "$PROJECT_ROOT" run test:protocol
@@ -34,6 +34,6 @@ node scripts/verify-package.mjs "/absolute/path/to/unpacked-runtime" --runtime
 
 `MANIFEST.json` 记录 payload SHA-256 和字节数（不包含自身）；外部 `SHA256SUMS` 对两个 ZIP 校验。ZIP 时间戳固定为 1980-01-01。构建显式设置 alwaysStrict，不继承父目录 tsconfig。打包前自动重建，避免带入过期 bundle。相同源码、依赖和构建环境连续打包应字节一致；不承诺不同 esbuild/Node 版本之间完全相同。`release-files.json` 是明确白名单，新增公开文件需审查后加入。
 
-GitHub Actions 配置执行锁定安装、离线测试、编译协议、打包和搬迁解包验证。它不会启动 EDA，不证明真实板图正确；远端结果以 [Actions](https://github.com/aning0922/copperbrief/actions) 对应提交为准。贡献前在本机运行相同检查，避免上传模型、eprj2、journal、账户或未脱敏日志。改动制造分析器时必须使用新捕获副本。接口变更需要明确版本变更及对应 schema 基线审查，不可为让测试通过而随意更新 golden 文件。
+GitHub Actions 配置执行锁定安装、离线测试、编译协议、打包和搬迁解包验证。它不会启动 EDA，不证明真实板图正确；远端结果以 [Actions](https://github.com/aning0922/chat2pcb/actions) 对应提交为准。贡献前在本机运行相同检查，避免上传模型、eprj2、journal、账户或未脱敏日志。改动制造分析器时必须使用新捕获副本。接口变更需要明确版本变更及对应 schema 基线审查，不可为让测试通过而随意更新 golden 文件。
 
 The optional CAM regression runs with `npm run test:dfm` after preparing the pinned Python environment documented in the project skill. The synthetic artwork includes a plated slot, a narrow mask web, dark and clear paste exposures, and silk on both faces.

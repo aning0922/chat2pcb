@@ -36,7 +36,7 @@ for(const [name,text,other,reference]of [['README.zh-CN.md',zh,'README.md',zhRef
    missing: expectedTools.filter(tool => !listedTools.includes(tool)),
    unexpected: listedTools.filter((tool, index) => !expectedTools.includes(tool) || tool === listedTools[index - 1])});
  }
- if(!text.includes(pkg.version)||!text.includes('37')||!text.includes('CopperBrief')||!text.includes(`/v${pkg.version}/${pkg.name}-${pkg.version}-runtime.zip`)||!text.includes('./jlc-eda design-board examples/design-board/filter.json'))issues.push({path:name,kind:'missing-shared-facts'});
+ if(!text.includes(pkg.version)||!text.includes('37')||!text.startsWith('# Chat2PCB')||!text.includes('https://github.com/aning0922/'+pkg.name+'/releases/download/')||!text.includes(`/v${pkg.version}/${pkg.name}-${pkg.version}-runtime.zip`)||!text.includes('./jlc-eda design-board examples/design-board/filter.json'))issues.push({path:name,kind:'missing-shared-facts'});
  if(!text.includes(']('+other+')'))issues.push({path:name,kind:'language-switch-missing'});
  if(/shields\.io|badge\.svg|actions\/workflows\/.*badge/.test(text))issues.push({path:name,kind:'unverified-badge'});
 }
