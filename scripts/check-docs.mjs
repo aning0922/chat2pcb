@@ -30,13 +30,25 @@ const zhRef=await read('docs/mcp.zh-CN.md'),enRef=await read('docs/mcp.en.md');
 const catalog = JSON.parse(await readFile(path.join(root, 'tests/fixtures/public-tools.json'), 'utf8'));
 const expectedTools = catalog.map(tool => tool.name).sort();
 for(const [name,text,other,reference]of [['README.zh-CN.md',zh,'README.md',zhRef],['README.md',en,'README.zh-CN.md',enRef]]){
+ const images = new Set([...text.matchAll(/!\[[^\]]*\]\(([^)]+)\)/g)].map(match => match[1]));
+ for (const file of Object.keys(allow.reviewedImages)) {
+  if (!images.has(file)) issues.push({path:name,kind:'gallery-image-missing',file});
+ }
  const listedTools = [...reference.matchAll(/^- `(jlc_eda_[a-z0-9_]+)`/gm)].map(match => match[1]).sort();
  if (JSON.stringify(listedTools) !== JSON.stringify(expectedTools)) {
   issues.push({path: name, kind: 'tool-directory-mismatch', listed: listedTools.length,
    missing: expectedTools.filter(tool => !listedTools.includes(tool)),
    unexpected: listedTools.filter((tool, index) => !expectedTools.includes(tool) || tool === listedTools[index - 1])});
  }
- if(!text.includes(pkg.version)||!text.includes('37')||!text.startsWith('# Chat2PCB')||!text.includes('https://github.com/aning0922/'+pkg.name+'/releases/download/')||!text.includes(`/v${pkg.version}/${pkg.name}-${pkg.version}-runtime.zip`)||!text.includes('./jlc-eda design-board examples/design-board/filter.json'))issues.push({path:name,kind:'missing-shared-facts'});
+ const required = [
+  pkg.version, '37',
+  `https://github.com/aning0922/${pkg.name}/releases/download/v${pkg.version}/${pkg.name}-${pkg.version}-runtime.zip`,
+  './jlc-eda design-board examples/design-board/panel.json',
+  './jlc-eda design-board examples/design-board/filter.json'
+ ];
+ if (!text.startsWith('# Chat2PCB') || required.some(value => !text.includes(value))) {
+  issues.push({path:name,kind:'missing-shared-facts'});
+ }
  if(!text.includes(']('+other+')'))issues.push({path:name,kind:'language-switch-missing'});
  if(/shields\.io|badge\.svg|actions\/workflows\/.*badge/.test(text))issues.push({path:name,kind:'unverified-badge'});
 }

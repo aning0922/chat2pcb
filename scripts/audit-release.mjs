@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import {readFile,lstat} from 'node:fs/promises';
 import path from 'node:path';import {fileURLToPath} from 'node:url';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
@@ -7,8 +8,16 @@ const findings=[];
 for(const name of new Set([...allow.source,...allow.runtimeRoot,...allow.runtime])){
  const file=path.resolve(root,name);if(!file.startsWith(root+path.sep))throw Error('Outside package root');
  const s=await lstat(file);if(!s.isFile()||s.isSymbolicLink())throw Error('Unsafe file: '+name);
- const b=await readFile(file);if(b.includes(0))findings.push({path:name,kind:'binary'});
+ const b=await readFile(file);
+ if(/^docs\/assets\/boards\/[a-z0-9-]+\.(png|jpg)$/.test(name)){
+  // Only the exact drawing exports and renders reviewed for publication may be binary.
+  if(createHash('sha256').update(b).digest('hex')!==allow.reviewedImages[name]){
+   findings.push({path:name,kind:'unreviewed-image'});
+  }
+  continue;
+ }
+ if(b.includes(0))findings.push({path:name,kind:'binary'});
  const lines=b.toString('utf8').split('\n');for(const [i,line]of lines.entries())for(const [kind,re]of patterns)if(re.test(line))findings.push({path:name,line:i+1,kind});
 }
-console.log(JSON.stringify({status:findings.length?'failed':'passed',sourceFiles:allow.source.length,runtimeFiles:allow.runtime.length,findings,scope:'bounded credential/path/private-name patterns plus regular-file and binary checks; not a proof of absence of every possible secret'},null,2));
+console.log(JSON.stringify({status:findings.length?'failed':'passed',sourceFiles:allow.source.length,runtimeFiles:allow.runtime.length,reviewedImages:Object.keys(allow.reviewedImages).length,findings,scope:'bounded credential/path/private-name patterns plus regular-file and binary checks; not a proof of absence of every possible secret'},null,2));
 if(findings.length)process.exitCode=1;

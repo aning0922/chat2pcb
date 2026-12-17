@@ -4,23 +4,70 @@
 
 [English](README.md) · [下载运行包](https://github.com/aning0922/chat2pcb/releases/download/v0.12.0-alpha.2/chat2pcb-0.12.0-alpha.2-runtime.zip) · [中文操作手册](QUICKSTART.md) · [MCP 工具](docs/mcp.zh-CN.md) · [参与贡献](CONTRIBUTING.md)
 
-> 我想给 3.3 V 信号做一块 1.6 kHz 低通滤波板，最多 28 × 18 mm。左边输入，右边输出，留好测试点。先给我看方案。
+| ATtiny404 · 双总线面板 | CH32V003 · 采集板 | ATtiny1604 · 共用 I²C |
+| :---: | :---: | :---: |
+| ![ATtiny404 · 双总线面板 装配渲染](docs/assets/boards/panel-assembly.jpg) | ![CH32V003 · 采集板 装配渲染](docs/assets/boards/riscv-assembly.jpg) | ![ATtiny1604 · 共用 I²C 装配渲染](docs/assets/boards/shared-assembly.jpg) |
+| 60 × 46 mm · 18 个器件 | 56 × 42 mm · 16 个器件 | 54 × 40 mm · 16 个器件 |
+| [输入](examples/design-board/panel.json)<br>[原理图](docs/assets/boards/panel-schematic.png) · [PCB](docs/assets/boards/panel-pcb.png) | [输入](examples/design-board/riscv.json)<br>[原理图](docs/assets/boards/riscv-schematic.png) · [PCB](docs/assets/boards/riscv-pcb.png) | [输入](examples/design-board/shared.json)<br>[原理图](docs/assets/boards/shared-schematic.png) · [PCB](docs/assets/boards/shared-pcb.png) |
 
-![滤波板离线方案，串联 10 kΩ 电阻，输出端接 10 nF 电容到地，三条网络各留一个测试点](docs/assets/workflow.svg)
+这三块双层板均由表中对应的 JSON 需求生成。装配图依据实际 Gerber、钻孔和贴片坐标渲染，器件外形经过简化，板色为示意。[查看核验记录](docs/validation.md#board-gallery)
 
-助手可以追问信号源内阻、后级负载等条件，再让 Chat2PCB 试算。对已支持的双层低压小板，工具还能在独立副本里生成原理图和 PCB，保存关闭后重新打开工程，对照导出的铜层和钻孔复核。
+## 从一句需求到布线完成
+
+> 我有 60 × 46 mm 的空间，做一块 3.3 V 控制板。上边接 I²C 传感器和下载器，下边接 SPI 屏和状态灯。左边进电，右边留串口和按键。
+
+Chat2PCB 选出 **ATtiny404**，完成了 17 个网络的布线。对照两张图看屏幕时钟线，从 **U1 的 13 脚**到 **J4 的 2 脚**，实际走线 **15.62 mm**，经过 1 个过孔。两条 I²C 信号线到 J3 都没有换层。
+
+| ATtiny404 原理图 | PCB 布线图 |
+| :---: | :---: |
+| ![ATtiny404 原理图原生导出](docs/assets/boards/panel-schematic.png) | ![ATtiny404 双层布线与铺地](docs/assets/boards/panel-pcb.png) |
+
+点击图片可看嘉立创 EDA 专业版导出的原图。保存关闭并重开工程后，**58 个引脚**的网络与 PCB 焊盘逐一匹配，**待连和严格 DRC 错误均为 0**。
+
+<details>
+<summary>CH32V003F4P6 · SPI 显示、I²C 传感器与 SWIO 下载口</summary>
+
+这块 56 × 42 mm 的 RISC-V 板把 SWIO 和复位引到屏幕接口旁的 J6。20 脚主控的 6 个备用 GPIO 分别引到 J8 和 J9。
+
+| CH32V003F4P6 原理图 | PCB 布线图 |
+| :---: | :---: |
+| ![CH32V003F4P6 原理图原生导出](docs/assets/boards/riscv-schematic.png) | ![CH32V003F4P6 双层布线与铺地](docs/assets/boards/riscv-pcb.png) |
+
+</details>
+
+<details>
+<summary>ATtiny1604 · 传感器和屏幕共用一条 I²C 总线</summary>
+
+U2 把 5 V 输入稳压到 3.3 V。J3 的传感器与 J4 的屏幕共用 SDA、SCL 和一对上拉电阻。两条总线信号到两个接口都没有使用过孔。
+
+| ATtiny1604 原理图 | PCB 布线图 |
+| :---: | :---: |
+| ![ATtiny1604 原理图原生导出](docs/assets/boards/shared-schematic.png) | ![ATtiny1604 双层布线与铺地](docs/assets/boards/shared-pcb.png) |
+
+</details>
 
 **预览版 · 0.12.0-alpha.2** · [MIT](LICENSE) · 本地 CLI 与 MCP · Codex CLI、Claude Code、dsh
 
-## 先离线跑一次
+## 离线试算上面的面板
 
 安装 **Node.js 20 或更新版本**，把[运行包](https://github.com/aning0922/chat2pcb/releases/tag/v0.12.0-alpha.2)完整解压到新目录，在该目录打开终端。第一次试算无需助手、编辑器或账号。
+
+```sh
+./jlc-eda design-board examples/design-board/panel.json
+```
+
+返回 `status: "planned"` 后，可以看到 ATtiny404 选型和 `plan.nodes` 接线表。这一步只做试算。上面的原理图与布线图来自完整的编辑器运行。
+
+<details>
+<summary>试算更简单的 RC 低通滤波板</summary>
 
 ```sh
 ./jlc-eda design-board examples/design-board/filter.json
 ```
 
 看到 `status: "planned"` 即可。[示例](examples/design-board/filter.json)设定信号源内阻不超过 50 Ω，负载至少 1 MΩ，选出 **10 kΩ 和 10 nF**，预计截止频率为 **1.425–1.804 kHz**。JSON 里可以看料号、引脚连接和备选方案。此时还没有写入工程。
+
+</details>
 
 <details>
 <summary>从源码构建</summary>

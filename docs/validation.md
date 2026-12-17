@@ -1,5 +1,21 @@
 # Validation record / 验证记录
 
+## Board gallery
+
+All three examples use the public JSON inputs and two copper layers. The original runs used JLCEDA Pro 4.1.128. The version column identifies the development build that verified each routed board.
+
+| Input | Build | Parts | Pins | Nets | Trace segments | Vias | Plated holes including vias |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [ATtiny404 panel](../examples/design-board/panel.json) | dev.48 | 18 | 58 | 17 | 150 | 14 | 37 |
+| [CH32V003F4P6](../examples/design-board/riscv.json) | dev.49 | 16 | 64 | 20 | 212 | 33 | 63 |
+| [ATtiny1604 shared bus](../examples/design-board/shared.json) | dev.52 | 16 | 55 | 15 | 160 | 10 | 36 |
+
+For each board, the plan digest recomputed with 0.12.0-alpha.2 matches the schematic and routed-board records. Each schematic PNG comes from the synchronized source and each PCB PNG from its routed copy. We checked the image hashes and compared every pin and net from the plan with the final pad assignments. The archived reopen checks found zero unrouted connections, opens, shorts or strict DRC errors. Both copper layers, solder masks and the outline had zero area difference between exports. The via drill file is a subset of the plated drill file.
+
+The assembly illustrations combine the board outline, top copper, solder mask, silkscreen, drill data and placement coordinates. Package bodies, colors and finishes are illustrative. Check component orientation, connector clearance, assembly and electrical behavior separately.
+
+三份公开需求的试算摘要与原工程记录一致。原理图来自同步后的源工程，PCB 图来自对应的布线成品。逐脚网络、重开后的铜层与钻孔均有记录。装配效果为另行渲染，器件外形简化，未验证实物装配和上电表现。
+
 ## Chat2PCB 0.12.0-alpha.2
 
 The release checks cover the offline suite, manufacturing geometry tests, packaged stdio protocol and plan examples. See [testing](testing.md) for scope and [Actions](https://github.com/aning0922/chat2pcb/actions) for individual commits.

@@ -4,23 +4,70 @@
 
 [简体中文](README.zh-CN.md) · [Download the runtime](https://github.com/aning0922/chat2pcb/releases/download/v0.12.0-alpha.2/chat2pcb-0.12.0-alpha.2-runtime.zip) · [First board](docs/first-board.md) · [MCP tools](docs/mcp.en.md) · [Contribute](CONTRIBUTING.md)
 
-> I need a 1.6 kHz low-pass filter for a 3.3 V signal. It has to fit in 28 × 18 mm. Put the input on the left, the output on the right and give me test points. Show me the plan first.
+| ATtiny404 · Sensor panel | CH32V003 · RISC-V | ATtiny1604 · Shared I²C |
+| :---: | :---: | :---: |
+| ![ATtiny404 · Sensor panel assembly render](docs/assets/boards/panel-assembly.jpg) | ![CH32V003 · RISC-V assembly render](docs/assets/boards/riscv-assembly.jpg) | ![ATtiny1604 · Shared I²C assembly render](docs/assets/boards/shared-assembly.jpg) |
+| 60 × 46 mm · 18 parts | 56 × 42 mm · 16 parts | 54 × 40 mm · 16 parts |
+| [Brief](examples/design-board/panel.json) · [Schematic](docs/assets/boards/panel-schematic.png) · [PCB](docs/assets/boards/panel-pcb.png) | [Brief](examples/design-board/riscv.json) · [Schematic](docs/assets/boards/riscv-schematic.png) · [PCB](docs/assets/boards/riscv-pcb.png) | [Brief](examples/design-board/shared.json) · [Schematic](docs/assets/boards/shared-schematic.png) · [PCB](docs/assets/boards/shared-pcb.png) |
 
-![Offline filter example with a 10 kΩ series resistor, 10 nF shunt capacitor and three test points](docs/assets/workflow.svg)
+These two-layer boards started with the linked JSON briefs. The assembly renders use exported Gerber layers, drill data and placement coordinates. Parts are simplified and board colors are illustrative. [How we checked the designs](docs/validation.md#board-gallery)
 
-Your agent collects the missing details, such as source impedance and load. Chat2PCB checks the circuit against those constraints. For supported low-voltage, two-layer boards, it can then build a schematic and PCB in a separate project, reopen the saved design and check the exported copper and drill files.
+## From a request to a routed board
+
+> I have 60 × 46 mm for a 3.3 V controller. Put the I²C sensor and programming header at the top, the SPI display and status LED at the bottom, power on the left, and UART and a button on the right.
+
+Chat2PCB selected an **ATtiny404** and routed all 17 nets. Follow the display clock from **U1 pin 13** to **J4 pin 2**. The saved route measures **15.62 mm** with one via. Both I²C lines reach J3 without changing layers.
+
+| ATtiny404 schematic | Routed PCB |
+| :---: | :---: |
+| ![ATtiny404 schematic exported from JLCEDA Pro](docs/assets/boards/panel-schematic.png) | ![ATtiny404 routed two-layer PCB with ground pours](docs/assets/boards/panel-pcb.png) |
+
+Click a drawing for the full JLCEDA Pro export. After reopening the board, all **58 pin assignments** matched the pads, with **zero unrouted connections and zero strict DRC errors**.
+
+<details>
+<summary>CH32V003F4P6 · SPI display, I²C sensor and SWIO programming</summary>
+
+The 56 × 42 mm RISC-V board brings SWIO and reset out to J6 alongside the display header. The 20-pin controller leaves six spare GPIOs on J8 and J9.
+
+| CH32V003F4P6 schematic | Routed PCB |
+| :---: | :---: |
+| ![CH32V003F4P6 schematic exported from JLCEDA Pro](docs/assets/boards/riscv-schematic.png) | ![CH32V003F4P6 routed two-layer PCB with ground pours](docs/assets/boards/riscv-pcb.png) |
+
+</details>
+
+<details>
+<summary>ATtiny1604 · A sensor and display on the same I²C bus</summary>
+
+U2 regulates the 5 V input to 3.3 V. The sensor at J3 and display at J4 share SDA, SCL and one pair of pull-ups. Both bus lines reach both headers without vias.
+
+| ATtiny1604 schematic | Routed PCB |
+| :---: | :---: |
+| ![ATtiny1604 schematic exported from JLCEDA Pro](docs/assets/boards/shared-schematic.png) | ![ATtiny1604 routed two-layer PCB with ground pours](docs/assets/boards/shared-pcb.png) |
+
+</details>
 
 **Alpha · 0.12.0-alpha.2** · [MIT](LICENSE) · Local CLI and MCP · Codex CLI, Claude Code, dsh
 
-## Try the filter offline
+## Try the panel offline
 
 Install **Node.js 20+**. Unpack the [runtime ZIP](https://github.com/aning0922/chat2pcb/releases/tag/v0.12.0-alpha.2) into a new folder and open a terminal there. Keep the entire folder together. This example runs without an agent, editor or account.
+
+```sh
+./jlc-eda design-board examples/design-board/panel.json
+```
+
+Expect `status: "planned"`, the ATtiny404 and the wiring table in `plan.nodes`. This command only computes the plan. The drawings above come from native editor runs. Some summaries and editor messages are in Chinese.
+
+<details>
+<summary>Try a simpler RC filter</summary>
 
 ```sh
 ./jlc-eda design-board examples/design-board/filter.json
 ```
 
-Look for `status: "planned"`. With a source up to 50 Ω and a load of at least 1 MΩ, the [example](examples/design-board/filter.json) selects **10 kΩ and 10 nF**. Its predicted cutoff spans **1.425–1.804 kHz** across the modeled conditions. The JSON includes part numbers, pin connections and alternatives. No project has been written. Some summaries and editor messages are in Chinese.
+Look for `status: "planned"`. With a source up to 50 Ω and a load of at least 1 MΩ, the [example](examples/design-board/filter.json) selects **10 kΩ and 10 nF**. Its predicted cutoff spans **1.425–1.804 kHz** across the modeled conditions. The JSON includes part numbers, pin connections and alternatives. No project has been written.
+
+</details>
 
 <details>
 <summary>Build from source instead</summary>

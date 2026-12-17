@@ -26,4 +26,10 @@ Chat2PCB 0.12.0-alpha.2 · 原项目版权署名保留。示例 JSON 为功能�
 
 这也意味着 Alpha 首轮没有“已公开可复现的完整硬件样板”资格。后续由助手使用可用原生界面创建全新空白模板开始，实际料号现场复核；是否公开其模型/原生文件需另行核实。源码开源与硬件文件许可分别处理。[GitHub 许可证说明](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/licensing-a-repository)。
 
-README 的低通示意图根据 filter.json 的离线试算结果绘制。RC 电路图根据[公开示例的连接表](../examples/rc-filter/requirements.json)重绘，标出 C1 的换料位置。两幅插图和中英文 README 均采用 [MIT 许可](../LICENSE)。
+低通示意图根据 filter.json 的离线试算结果绘制。RC 电路图根据[公开示例的连接表](../examples/rc-filter/requirements.json)重绘，标出 C1 的换料位置。上述两幅插图和中英文 README 均采用 [MIT 许可](../LICENSE)。
+
+## Example board images / 示例板图片
+
+The gallery shows this project's own examples. The schematic and PCB PNGs are direct drawing exports. The assembly JPEGs are original Blender renders using the same designs and simplified component geometry. No third-party 3D models, editor screenshots, design archives or fabrication files are included. [Verification details](validation.md#board-gallery)
+
+图库仅展示项目自有公开示例。原理图和 PCB 为原生图纸导出。装配图用本项目自行构建的简化外形渲染。图片不授予器件库或其他第三方素材的再分发权。新增或更改图片须核对来源、可见内容和元数据，复核后更新 `release-files.json` 中对应的 SHA-256。
