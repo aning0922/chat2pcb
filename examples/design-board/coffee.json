@@ -1,0 +1,37 @@
+{
+  "action": "plan",
+  "brief": {
+    "name": "咖啡机测温与状态灯辅助板",
+    "circuit": {
+      "kind": "coffeeAux",
+      "supplyV": 5,
+      "tolerancePct": 5,
+      "r25Ohm": 10000,
+      "betaK": 3950,
+      "rangeC": [
+        15,
+        100
+      ],
+      "maxProbeMW": 0.8,
+      "settleMs": 12,
+      "baud": 9600,
+      "peerV": 5,
+      "ledShortLimitMA": 5.5,
+      "load": "indicator",
+      "key": "dryContact"
+    },
+    "board": {
+      "widthMM": 48,
+      "heightMM": 36,
+      "layers": 2,
+      "ports": {
+        "power": "left",
+        "uart": "bottom",
+        "probe": "top",
+        "indicator": "bottom",
+        "key": "right",
+        "updi": "top"
+      }
+    }
+  }
+}

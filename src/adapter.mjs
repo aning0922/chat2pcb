@@ -2,13 +2,17 @@ import {ecoSchemas,ecoWorkflow} from './eco.mjs';
 import {incrementalSchemas,incrementalWorkflow} from './incremental.mjs';
 import {manufacturingSchemas,manufacturingWorkflow} from './manufacturing.mjs';
 import { execFile, spawn } from 'node:child_process';
+import { isCurrentProfile } from '../scripts/profile.mjs';
+import {readBoardSnapshot} from './board-read.mjs';
+import {constraintsSchema} from './placement.mjs';
+import {previewFile} from './placement-report.mjs';
 import { promisify } from 'node:util';
 import { access, realpath, stat, readFile, mkdir, mkdtemp, copyFile, rm } from 'node:fs/promises';
 import { constants, createReadStream } from 'node:fs';
 import { createHash } from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
-import { z } from 'zod';
+import { z } from 'zod/v3';
 import {drawingSchemas} from './drawing.mjs';
 import {withWorkLock} from './work-lock.mjs';
 import {workflow} from './workflow.mjs';
@@ -29,7 +33,8 @@ import { scripts } from './native-scripts.mjs';
 import { factsScript } from './native-facts.mjs';
 import {MAX_BOARD_COMPONENTS, normalizeDevice, parseNetlist, matchesSchematicScope, compareAssignments, summarizeModel, summarizeSourceModel } from './facts.mjs';
 
-export const VERSION = '0.11.0-dev.a31-r4';
+import {VERSION} from './version.mjs';
+export {VERSION};
 const id = z.string().regex(/^[a-zA-Z0-9_-]{1,128}$/);
 const session = { sessionId: id };
 const target = { ...session, expectedProjectUuid: id };
@@ -53,6 +58,8 @@ export const schemas = {
   jlc_eda_doctor: z.object({}).strict(),
   jlc_eda_sessions: z.object({}).strict(),
   jlc_eda_open_project: z.object({ path: z.string().min(1).max(4096) }).strict(),
+  jlc_eda_read_board_snapshot: z.object({ path: z.string().min(1).max(4096) }).strict(),
+  jlc_eda_preview_placement: z.object({snapshotPath:z.string().min(1).max(4096),constraints:constraintsSchema}).strict(),
   jlc_eda_inspect_project: z.object({ ...session, expectedProjectUuid: id.optional() }).strict(),
   jlc_eda_read_document: z.object({ ...target, documentUuid: id,
     kind: z.enum(['schematic', 'pcb']), includePins: z.boolean().default(false),
@@ -92,13 +99,28 @@ function parseCliResponse(output, exitCode, diagnosticsPresent) {
 }
 
 const launch = promisify(execFile);
+let desktopTemp;
+export async function editorEnvironment(env) {
+  // The GUI and its CLI must see the same IPC directory. Keep inspection
+  // copies, logs and unrelated CLI executables in the calling host's TMPDIR.
+  if (env.JLCEDA_EDITOR_TMPDIR) {
+    if (!path.isAbsolute(env.JLCEDA_EDITOR_TMPDIR))
+      throw new AdapterError('INVALID_EDITOR_TMPDIR','请使用绝对路径设置 JLCEDA_EDITOR_TMPDIR。','needs_input');
+    return {...env,TMPDIR:env.JLCEDA_EDITOR_TMPDIR};
+  }
+  desktopTemp ??= launch('/usr/bin/getconf',['DARWIN_USER_TEMP_DIR'],{timeout:2000})
+    .then(({stdout})=>stdout.trim()).catch(()=>'');
+  const tmp = await desktopTemp;
+  return path.isAbsolute(tmp) ? {...env,TMPDIR:tmp} : env;
+}
 async function runBackgroundBundle(bundle, args, {timeoutMs, maxBytes, env}) {
+  const editorEnv = await editorEnvironment(env);
   const dir = await mkdtemp(path.join(os.tmpdir(), 'jlceda-cli-'));
   const stdout = path.join(dir,'stdout'), stderr = path.join(dir,'stderr');
   try {
     // LaunchServices runs a separate CLI helper without activating the editor.
     await launch('/usr/bin/open', ['-ngjW','-a',bundle,'--stdout',stdout,'--stderr',stderr,'--args',...args],
-      {env, timeout:timeoutMs, maxBuffer:65536});
+      {env:editorEnv, timeout:timeoutMs, maxBuffer:65536});
     if ((await stat(stdout)).size > maxBytes)
       throw new AdapterError('CLI_OUTPUT_LIMIT','CLI output exceeded the bounded response size.','unknown');
     return parseCliResponse(await readFile(stdout,'utf8'), 0, (await stat(stderr)).size > 0);
@@ -155,7 +177,7 @@ export async function runCommand(executable, args, options = {}) {
 
 export async function discoverExecutable(env = process.env, platform = process.platform) {
   const override = env.JLCEDA_CLI_PATH;
-  if (override && !path.isAbsolute(override)) throw new AdapterError('INVALID_CLI_PATH', 'JLCEDA_CLI_PATH must be an absolute executable path.');
+  if (override && !path.isAbsolute(override)) throw new AdapterError('INVALID_CLI_PATH', '请把 JLCEDA_CLI_PATH 设为可执行文件的绝对路径。');
   const candidates = override ? [override] : platform === 'darwin' ? [
     '/Applications/嘉立创EDA(专业版).app/Contents/MacOS/LCEDA-Pro',
     path.join(env.HOME || '', 'Applications/嘉立创EDA(专业版).app/Contents/MacOS/LCEDA-Pro')
@@ -166,9 +188,9 @@ export async function discoverExecutable(env = process.env, platform = process.p
       if ((await stat(candidate)).isFile()) return await realpath(candidate);
     } catch {}
   }
-  if (override) throw new AdapterError('CLI_NOT_FOUND', 'Configured JLCEDA_CLI_PATH is missing or not executable.', 'needs_input');
+  if (override) throw new AdapterError('CLI_NOT_FOUND', '请检查 JLCEDA_CLI_PATH 指向的嘉立创 CLI 文件和执行权限。', 'needs_input');
   throw new AdapterError(platform === 'darwin' ? 'CLI_NOT_FOUND' : 'PLATFORM_UNVERIFIED',
-    'Set JLCEDA_CLI_PATH to the installed official CLI. Automatic discovery is currently verified on macOS.', 'needs_input');
+    '请安装嘉立创 EDA 专业版或设置 JLCEDA_CLI_PATH 指向官方 CLI。当前自动发现已在 macOS 验证。', 'needs_input');
 }
 
 async function getInstalledVersion(executable) {
@@ -179,23 +201,53 @@ async function getInstalledVersion(executable) {
   } catch { return null; }
 }
 
+const asciiEnvelope=code=>'(async()=>{const v=await '+code+';const text=JSON.stringify(v);if(typeof text!=="string")return {status:"unknown",code:"NATIVE_JSON_UNAVAILABLE"};return {status:"ok",nativeJsonAscii:text.replace(/[\\u007f-\\uffff]/g,c=>"\\\\u"+c.charCodeAt(0).toString(16).padStart(4,"0"))};})()';
+
+const hiddenRow=(rows,id)=>{
+  const hits=rows.filter(row=>row.sessionId===id);
+  const row=hits[0];
+  return hits.length===1&&row.status==='alive'&&row.headless===true&&row.origin==='cli'?row:null;
+};
+const damagedPath=row=>typeof row?.path==='string'&&row.path.includes('\uFFFD');
+const identityRead=id=>['invoke','--session',id,'--ext-uuid','eda','--timeout','15000','--code',
+  'return await '+asciiEnvelope(resourceIdentityScript)+';'];
+
 export class JlcEdaAdapter {
   constructor({ env = process.env, platform = process.platform, runner = runCommand, executable,
     inspectionRoot = path.join(os.tmpdir(), 'codex-jlc-eda') } = {}) {
     this.env = {...env,TMPDIR:env.TMPDIR??os.tmpdir()}; this.platform = platform; this.runner = runner; this.executable = executable;
+    // Electron-based hosts use Node mode for their own helpers. The EDA app
+    // must interpret "doctor" as a CLI verb, not a JavaScript file to load.
+    delete this.env.ELECTRON_RUN_AS_NODE;
+    this.headlessOnly=this.env.JLC_EDA_HEADLESS_ONLY==='1';
+    this.hiddenSessionIds=new Set();
+    this.attestedWork=new Map();
+    this.attestWorkPath=this.attestWorkPath.bind(this);
     this.ownedSessions = new Set(); this.openedPaths = new Map(); this.tail = Promise.resolve();
     this.inspectionRoot = inspectionRoot;
     this.resources=new ResourceLedger(inspectionRoot);
     this.callMetrics={cliProcessStarts:0,commands:{}};
   }
 
-  dispatch(name, input = {}) {
+  dispatch(name, input = {}, {signal} = {}) {
     const job = this.tail.then(async () => {
       try {
         if (!schemas[name]) throw new AdapterError('UNKNOWN_TOOL', 'Unknown plugin tool.');
         const params = schemas[name].parse(input);
+        if(this.headlessOnly&&params.renderMode==='visible')return {
+          pluginVersion:VERSION,status:'needs_ui',code:'BACKGROUND_ONLY_VISIBLE_REQUEST',nativeMutationRequested:false,
+          nextAction:'This run allows hidden copies only. Use a new headless work directory, or leave interactive work pending.'};
         const directory=params.workDirectory??params.outputDirectory;
-        const result = directory ? await withWorkLock(directory,()=>this[name](params)) : await this[name](params);
+        const execute = async () => {
+          if (!await isCurrentProfile(this.env)) return {status:'needs_input',code:'STALE_CLIENT_PROFILE',
+            nativeMutationRequested:false, nextAction:'配置已更新或移除。请关闭旧会话，在新运行包执行 status 后重新启动助手。'};
+          // A cancelled queue entry must never reach the editor. Once a native
+          // action starts, let its journal settle before releasing the lock.
+          if (signal?.aborted) return {status:'cancelled',code:'CANCELLED_BEFORE_START',nativeMutationRequested:false};
+          if(name==='jlc_eda_preview_placement')return this.jlc_eda_preview_placement(params,signal);
+          return this[name](params);
+        };
+        const result = directory ? await withWorkLock(directory,execute) : await execute();
         const record=this.resources.entries.get(params.sessionId);
         const readTools=['jlc_eda_inspect_project','jlc_eda_read_document','jlc_eda_read_connectivity','jlc_eda_search_devices','jlc_eda_read_device','jlc_eda_read_library_model','jlc_eda_verify_schematic','jlc_eda_verify_pcb'];
         if(record?.kind==='inspection'&&readTools.includes(name)&&(['failed','unknown','unsupported'].includes(result.status)||['unknown','mismatch'].includes(result.comparison?.status)))result.resourceCleanup=await this.destroyOwnedSession(params.sessionId).catch(e=>({status:'unknown',code:e.code??'RESOURCE_CLEANUP_FAILED'}));
@@ -215,10 +267,72 @@ export class JlcEdaAdapter {
     return job;
   }
 
+  // Only a returned, unique hidden open with its original render ID may
+  // request this fixed, read-only identity query. Never repair mojibake.
+  async attestWorkPath(r,file){
+    const a=r.taskOpenAttempt,x=a?.response,id=x?.sessionId;
+    if(!this.headlessOnly||r.renderMode!=='headless'||r.path!==file||a?.state!=='returned'||
+       !id||id!==r.sessionId||x.headless!==true||x.path!==file||a.path!==file||
+       !Number.isInteger(x.renderId)||!Array.isArray(a.beforeSessionIds)||a.beforeSessionIds.includes(id)||
+       !path.isAbsolute(file)||file.includes('\uFFFD')||await realpath(file)!==file)return false;
+    const rows=(await this.call(['session','list'])).value;
+    const row=Array.isArray(rows)&&hiddenRow(rows,id);
+    if(!row||row.renderId!==x.renderId)return false;
+    if(!damagedPath(row))return row.path===file;
+    const key={id,renderId:row.renderId,raw:row.path};
+    if(this.identityProbe)return false;
+    this.identityProbe=key;
+    let response;
+    try{
+      response=await this.invokeLossless(id,resourceIdentityScript);
+    }finally{this.identityProbe=null;}
+    const actual=resourceAnchorPath(response.anchor);
+    if(response.status!=='ok'||!response.projectUuid||actual!==file||
+       r.projectUuid&&response.projectUuid!==r.projectUuid)return false;
+    const again=(await this.call(['session','list'])).value;
+    const match=Array.isArray(again)&&hiddenRow(again,id);
+    if(!match||match.renderId!==key.renderId||match.path!==key.raw&&match.path!==file)return false;
+    this.attestedWork.set(id,{...key,path:file});
+    this.hiddenSessionIds.add(id);
+    return true;
+  }
+
   async call(args, timeoutMs = 12000, maxBytes) {
+    if(this.headlessOnly){
+      const refuse=()=>{throw new AdapterError('BACKGROUND_ONLY_SESSION_REQUIRED','This run cannot open, invoke or close a visible or unverified window.','needs_ui');};
+      if(args[0]==='open'){
+        if(args.filter(v=>v==='--headless').length!==1||args[args.indexOf('--headless')+1]!=='true')refuse();
+      }else if(args[0]==='invoke'||args[0]==='session'&&args[1]==='close'){
+        const ix=args.indexOf('--session'),sid=args[ix+1];
+        if(ix<0||!sid||args.lastIndexOf('--session')!==ix)refuse();
+        if(!this.hiddenSessionIds.has(sid)){
+          const live=(await this.call(['session','list'])).value;
+          const row=Array.isArray(live)&&hiddenRow(live,sid),probe=this.identityProbe;
+          if(!this.hiddenSessionIds.has(sid)&&!(row&&probe?.id===sid&&probe.raw===row.path&&
+             probe.renderId===row.renderId&&JSON.stringify(args)===JSON.stringify(identityRead(sid))))refuse();
+        }
+      }else if(args[0]!=='doctor'&&!(args[0]==='session'&&args[1]==='list'))refuse();
+    }
     const executable = this.executable || await discoverExecutable(this.env, this.platform);
     this.callMetrics.cliProcessStarts++;this.callMetrics.commands[args[0]]=(this.callMetrics.commands[args[0]]??0)+1;
-    return this.runner(executable, args, { env: this.env, timeoutMs, ...(maxBytes===undefined?{}:{maxBytes}) });
+    const response=await this.runner(executable, args, { env: this.env, timeoutMs, ...(maxBytes===undefined?{}:{maxBytes}) });
+    if(this.headlessOnly&&args[0]==='session'){
+      if(args[1]==='list'){
+        const rows=Array.isArray(response.value)?response.value:[];
+        this.hiddenSessionIds=new Set(rows.filter(r=>r.origin==='cli'&&r.status==='alive'&&r.headless===true&&
+          !String(r.path??'').includes('\uFFFD')&&
+          rows.filter(x=>x.sessionId===r.sessionId).length===1).map(r=>r.sessionId));
+        for(const [id,w] of this.attestedWork){
+          const row=hiddenRow(rows,id);
+          if(!row||row.renderId!==w.renderId||row.path!==w.raw&&row.path!==w.path)this.attestedWork.delete(id);
+          else this.hiddenSessionIds.add(id);
+        }
+      }else if(args[1]==='close'){
+        const id=args[args.indexOf('--session')+1];
+        this.hiddenSessionIds.delete(id);this.attestedWork.delete(id);
+      }
+    }
+    return response;
   }
 
   async invoke(sessionId, code, timeoutMs=15000, maxBytes) {
@@ -234,7 +348,7 @@ export class JlcEdaAdapter {
   async routingCapability(){return installedRoutingCapability(this.executable||await discoverExecutable(this.env,this.platform));}
 
   async invokeLossless(sessionId,code,timeoutMs=15000){
-    const wrapped='(async()=>{const v=await '+code+';const text=JSON.stringify(v);if(typeof text!=="string")return {status:"unknown",code:"NATIVE_JSON_UNAVAILABLE"};return {status:"ok",nativeJsonAscii:text.replace(/[\\u007f-\\uffff]/g,c=>"\\\\u"+c.charCodeAt(0).toString(16).padStart(4,"0"))};})()';
+    const wrapped=asciiEnvelope(code);
     const r=await this.invoke(sessionId,wrapped,timeoutMs,24*1024*1024);
     if(r.status!=='ok'||typeof r.nativeJsonAscii!=='string')throw new AdapterError('NATIVE_ASCII_ENVELOPE_UNCONFIRMED','Lossless native envelope unavailable.','unknown');
     const value=JSON.parse(r.nativeJsonAscii);if(!value||typeof value.status!=='string')throw new AdapterError('NATIVE_SCHEMA_UNSUPPORTED','Native JSON result schema unavailable.','unknown');return value;
@@ -248,10 +362,15 @@ export class JlcEdaAdapter {
     if (typeof native?.connected !== 'boolean') throw new AdapterError('DOCTOR_SCHEMA_UNSUPPORTED', 'Unrecognized CLI doctor response.', 'unknown');
     const routing=await this.routingCapability();
     const verified105=this.platform==='darwin' && installedVersion==='4.1.105.0339a6cd';
+    const usesBundle=this.platform==='darwin'&&executable.includes('.app/Contents/MacOS/');
+    const editorTmpdir=usesBundle?(await editorEnvironment(this.env)).TMPDIR:this.env.TMPDIR;
     return { status: native.connected ? 'ok' : 'needs_ui', publicToolCount:Object.keys(schemas).length, executable, installedVersion,
+      setup:{runtimeVersion:VERSION,editorInstalled:true,editorConnected:native.connected,
+        editorTmpdir,hostTmpdir:this.env.TMPDIR,
+        workflowVerifiedByDoctor:false,example:'./jlc-eda example'},
       platform: this.platform, nodeVersion: process.versions.node,
       editorConnected: native.connected, versionMatch: native.versionMatch ?? null,
-      callMetrics:structuredClone(this.callMetrics),backgroundCalling:{transport:this.platform==='darwin'&&executable.includes('.app/Contents/MacOS/')?'macOS LaunchServices background CLI':'official executable',defaultWorkRenderMode:'headless',residentMcpSupportedOnValidatedClient:verified105?null:false},
+      callMetrics:structuredClone(this.callMetrics),backgroundCalling:{transport:usesBundle?'macOS LaunchServices background CLI':'official executable',defaultWorkRenderMode:'headless',headlessOnly:this.headlessOnly,residentMcpSupportedOnValidatedClient:verified105?null:false},
       diagnosticsPresent: response.diagnosticsPresent,
       compatibility: { validatedClientFamily: 'macOS JLCEDA Pro; qualification is workflow-specific',
         currentVersionInValidatedFamily: this.platform === 'darwin' && (!!installedVersion?.startsWith('4.1.60.')||['4.1.71.7a7261be','4.1.105.0339a6cd'].includes(installedVersion)),
@@ -260,22 +379,39 @@ export class JlcEdaAdapter {
         libraryGeometry: 'Official getGeometry for geometry view; source view retains the native source fingerprint and legacy canvas fallback',
         designMutation: true, autoRouting: {workflowAvailable:true,sdkDeclared:routing.sdkDeclared??null,installedBridgeRegistered:routing.installedBridgeRegistered??null,executionVerifiedByDoctor:false,qualification:'Static interface/bridge availability only; actual route, keep, copper, DRC and saved result are reported by the task workflow'},
         uiAutomation: 'host-dependent; not detectable or bundled by this MCP server' },
-      nextAction: native.connected ? 'List sessions or open the project path requested by the user.'
-        : 'Start the installed JLCEDA Pro desktop app, then run doctor again. No project has been opened.' };
+      nextAction: native.connected ? '请选择要检查的工程，或运行 ./jlc-eda example 查看首板步骤。'
+        : '请启动嘉立创 EDA 专业版，等待主窗口就绪后重新运行自检。' };
   }
 
   async jlc_eda_sessions() {
-    const response = await this.call(['session', 'list']);
+    // Some CLI reads transiently contain replacement characters inside a
+    // UTF-8 path. Only refresh the read. Never repair a path by substitution.
+    let response = await this.call(['session', 'list']);
+    const damaged=s=>s?.status==='alive'&&typeof s.path==='string'&&s.path.includes('\uFFFD');
+    for(let i=0;i<2&&Array.isArray(response.value)&&response.value.some(damaged);i++)
+      response=await this.call(['session','list']);
     if (!Array.isArray(response.value)) throw new AdapterError('SESSIONS_SCHEMA_UNSUPPORTED', 'Session list was not an array.', 'unknown');
     return { status: 'ok', sessions: response.value.map(s => ({
       sessionId: s.sessionId, renderId: s.renderId ?? null, status: s.status,
-      path: s.path ?? null, origin: s.origin ?? null, title: s.title ?? null,
+      path: damaged(s)?null:s.path??null, origin: s.origin ?? null, title: s.title ?? null,
+      ...(damaged(s)?{pathError:'SESSION_PATH_ENCODING_UNVERIFIED'}:{}),
       headless:typeof s.headless==='boolean'?s.headless:null,
       openedByThisService: this.ownedSessions.has(s.sessionId)
     })), note: 'Only official CLI sessions are listed. An editor window without a CLI session may still be open.' };
   }
 
   async jlc_eda_open_project(p) { return this.openInspectionProject(p); }
+
+  async jlc_eda_read_board_snapshot(p) { return readBoardSnapshot(this,p.path,hashFile); }
+
+  async jlc_eda_preview_placement(p,signal) {
+    try{return await previewFile(p.snapshotPath,p.constraints,this.env.JLCEDA_PLACEMENT_ENGINE,signal);}
+    catch(error){
+      if(!signal?.aborted)throw error;
+      return {status:'cancelled',code:'PLACEMENT_SEARCH_CANCELLED',writable:false,nativeMutationRequested:false,
+        nextAction:'保留原快照与约束。重新预览即可继续，未写入 PCB。'};
+    }
+  }
 
   async openInspectionProject(p,{fresh=false}={}) {
     if (!path.isAbsolute(p.path)) throw new AdapterError('PROJECT_PATH_NOT_ABSOLUTE', 'Provide an absolute existing project path.', 'needs_input');

@@ -610,6 +610,11 @@
                     "minItems": 2,
                     "maxItems": 2
                   },
+                  "busY": {
+                    "type": "number",
+                    "minimum": -5000,
+                    "maximum": 5000
+                  },
                   "endpoints": {
                     "type": "array",
                     "items": {
@@ -899,6 +904,11 @@
                     },
                     "minItems": 2,
                     "maxItems": 2
+                  },
+                  "busY": {
+                    "type": "number",
+                    "minimum": -5000,
+                    "maximum": 5000
                   },
                   "endpoints": {
                     "type": "array",
@@ -1235,6 +1245,11 @@
                     },
                     "minItems": 2,
                     "maxItems": 2
+                  },
+                  "busY": {
+                    "type": "number",
+                    "minimum": -5000,
+                    "maximum": 5000
                   },
                   "endpoints": {
                     "type": "array",
@@ -1582,6 +1597,11 @@
                     "minItems": 2,
                     "maxItems": 2
                   },
+                  "busY": {
+                    "type": "number",
+                    "minimum": -5000,
+                    "maximum": 5000
+                  },
                   "endpoints": {
                     "type": "array",
                     "items": {
@@ -1706,6 +1726,35 @@
           "required": [
             "components",
             "nets"
+          ],
+          "additionalProperties": false
+        },
+        "savedAction": {
+          "type": "object",
+          "properties": {
+            "actionRequestId": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{1,128}$"
+            },
+            "snapshotPath": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096
+            },
+            "sourceFileSha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "sourceJournalSha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          },
+          "required": [
+            "actionRequestId",
+            "snapshotPath",
+            "sourceFileSha256",
+            "sourceJournalSha256"
           ],
           "additionalProperties": false
         },
@@ -1919,6 +1968,11 @@
                     },
                     "minItems": 2,
                     "maxItems": 2
+                  },
+                  "busY": {
+                    "type": "number",
+                    "minimum": -5000,
+                    "maximum": 5000
                   },
                   "endpoints": {
                     "type": "array",
@@ -2237,6 +2291,11 @@
                     "minItems": 2,
                     "maxItems": 2
                   },
+                  "busY": {
+                    "type": "number",
+                    "minimum": -5000,
+                    "maximum": 5000
+                  },
                   "endpoints": {
                     "type": "array",
                     "items": {
@@ -2554,6 +2613,11 @@
                     "minItems": 2,
                     "maxItems": 2
                   },
+                  "busY": {
+                    "type": "number",
+                    "minimum": -5000,
+                    "maximum": 5000
+                  },
                   "endpoints": {
                     "type": "array",
                     "items": {
@@ -2847,6 +2911,11 @@
                     },
                     "minItems": 2,
                     "maxItems": 2
+                  },
+                  "busY": {
+                    "type": "number",
+                    "minimum": -5000,
+                    "maximum": 5000
                   },
                   "endpoints": {
                     "type": "array",
@@ -3187,6 +3256,11 @@
                     },
                     "minItems": 2,
                     "maxItems": 2
+                  },
+                  "busY": {
+                    "type": "number",
+                    "minimum": -5000,
+                    "maximum": 5000
                   },
                   "endpoints": {
                     "type": "array",
@@ -3865,7 +3939,7 @@
   },
   {
     "name": "jlc_eda_route_pcb",
-    "description": "在绑定副本上按真实焊盘局部布线，支持多条关键线、接入已验收铜面的过孔、实心覆铜和受限网络原生引擎。逐段核对原有和新增铜线。verify 只复核已提交的动作。",
+    "description": "在绑定副本上按真实焊盘局部布线，支持多条关键线、接入已验收铜面的过孔、实心覆铜和受限网络原生引擎。仅在只有板框的双层副本中可选 batch.splitSameNet 与 batch.viasFirst，拆分同网交点并先建孔。逐段核对原有和新增铜线。verify 只复核已提交的动作。",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -3910,8 +3984,193 @@
             "plane",
             "rebuild_plane",
             "verify_plane",
-            "batch"
+            "batch",
+            "move_fanout",
+            "verify_fanout_move",
+            "plan_detour",
+            "detour",
+            "verify_detour"
           ]
+        },
+        "detour": {
+          "type": "object",
+          "properties": {
+            "sourceSha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "chains": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "net": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "originals": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "minItems": 1,
+                    "maxItems": 32
+                  },
+                  "points": {
+                    "type": "array",
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "number"
+                      },
+                      "minItems": 2,
+                      "maxItems": 2
+                    },
+                    "minItems": 2,
+                    "maxItems": 40
+                  },
+                  "layers": {
+                    "type": "array",
+                    "items": {
+                      "type": "number",
+                      "enum": [
+                        1,
+                        2,
+                        15,
+                        16
+                      ]
+                    },
+                    "minItems": 1,
+                    "maxItems": 39
+                  }
+                },
+                "required": [
+                  "net",
+                  "originals",
+                  "points",
+                  "layers"
+                ],
+                "additionalProperties": false
+              },
+              "minItems": 1,
+              "maxItems": 24
+            },
+            "via": {
+              "type": "object",
+              "properties": {
+                "diameter": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "holeDiameter": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              },
+              "required": [
+                "diameter",
+                "holeDiameter"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "sourceSha256",
+            "chains",
+            "via"
+          ],
+          "additionalProperties": false
+        },
+        "repairOf": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]{1,128}$"
+        },
+        "observedJoins": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "created": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-zA-Z0-9_-]{1,128}$"
+                },
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "actual": {
+                "type": "string",
+                "pattern": "^[a-zA-Z0-9_-]{1,128}$"
+              }
+            },
+            "required": [
+              "created",
+              "actual"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 1,
+          "maxItems": 16
+        },
+        "move": {
+          "type": "object",
+          "properties": {
+            "sourceRequestId": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{1,128}$"
+            },
+            "net": {
+              "type": "string",
+              "minLength": 1
+            },
+            "from": {
+              "type": "object",
+              "properties": {
+                "uniqueId": {
+                  "type": "string",
+                  "pattern": "^[a-zA-Z0-9_-]{1,128}$"
+                },
+                "pin": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "uniqueId",
+                "pin"
+              ],
+              "additionalProperties": false
+            },
+            "viaId": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{1,128}$"
+            },
+            "oldAt": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "at": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          },
+          "required": [
+            "sourceRequestId",
+            "net",
+            "oldAt",
+            "at"
+          ],
+          "additionalProperties": false
         },
         "plane": {
           "type": "object",
@@ -3966,6 +4225,24 @@
         "batch": {
           "type": "object",
           "properties": {
+            "splitSameNet": {
+              "type": "boolean",
+              "const": true
+            },
+            "viasFirst": {
+              "type": "boolean",
+              "const": true
+            },
+            "refillInnerPlanes": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "minItems": 1,
+              "maxItems": 4
+            },
             "paths": {
               "type": "array",
               "items": {
@@ -3976,40 +4253,120 @@
                     "minLength": 1
                   },
                   "from": {
-                    "type": "object",
-                    "properties": {
-                      "uniqueId": {
-                        "type": "string",
-                        "pattern": "^[a-zA-Z0-9_-]{1,128}$"
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "uniqueId": {
+                            "type": "string",
+                            "pattern": "^[a-zA-Z0-9_-]{1,128}$"
+                          },
+                          "pin": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "required": [
+                          "uniqueId",
+                          "pin"
+                        ],
+                        "additionalProperties": false
                       },
-                      "pin": {
-                        "type": "string",
-                        "minLength": 1
+                      {
+                        "type": "object",
+                        "properties": {
+                          "viaAt": {
+                            "type": "array",
+                            "items": {
+                              "type": "number"
+                            },
+                            "minItems": 2,
+                            "maxItems": 2
+                          },
+                          "anchor": {
+                            "type": "object",
+                            "properties": {
+                              "uniqueId": {
+                                "type": "string",
+                                "pattern": "^[a-zA-Z0-9_-]{1,128}$"
+                              },
+                              "pin": {
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            },
+                            "required": [
+                              "uniqueId",
+                              "pin"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": [
+                          "viaAt",
+                          "anchor"
+                        ],
+                        "additionalProperties": false
                       }
-                    },
-                    "required": [
-                      "uniqueId",
-                      "pin"
-                    ],
-                    "additionalProperties": false
+                    ]
                   },
                   "to": {
-                    "type": "object",
-                    "properties": {
-                      "uniqueId": {
-                        "type": "string",
-                        "pattern": "^[a-zA-Z0-9_-]{1,128}$"
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "uniqueId": {
+                            "type": "string",
+                            "pattern": "^[a-zA-Z0-9_-]{1,128}$"
+                          },
+                          "pin": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "required": [
+                          "uniqueId",
+                          "pin"
+                        ],
+                        "additionalProperties": false
                       },
-                      "pin": {
-                        "type": "string",
-                        "minLength": 1
+                      {
+                        "type": "object",
+                        "properties": {
+                          "viaAt": {
+                            "type": "array",
+                            "items": {
+                              "type": "number"
+                            },
+                            "minItems": 2,
+                            "maxItems": 2
+                          },
+                          "anchor": {
+                            "type": "object",
+                            "properties": {
+                              "uniqueId": {
+                                "type": "string",
+                                "pattern": "^[a-zA-Z0-9_-]{1,128}$"
+                              },
+                              "pin": {
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            },
+                            "required": [
+                              "uniqueId",
+                              "pin"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": [
+                          "viaAt",
+                          "anchor"
+                        ],
+                        "additionalProperties": false
                       }
-                    },
-                    "required": [
-                      "uniqueId",
-                      "pin"
-                    ],
-                    "additionalProperties": false
+                    ]
                   },
                   "waypoints": {
                     "type": "array",
@@ -4028,7 +4385,9 @@
                     "type": "number",
                     "enum": [
                       1,
-                      2
+                      2,
+                      15,
+                      16
                     ]
                   },
                   "width": {
@@ -4044,7 +4403,9 @@
                           "type": "number",
                           "enum": [
                             1,
-                            2
+                            2,
+                            15,
+                            16
                           ]
                         },
                         "width": {
@@ -4265,7 +4626,9 @@
               "type": "number",
               "enum": [
                 1,
-                2
+                2,
+                15,
+                16
               ]
             },
             "width": {
@@ -4281,7 +4644,9 @@
                     "type": "number",
                     "enum": [
                       1,
-                      2
+                      2,
+                      15,
+                      16
                     ]
                   },
                   "width": {
@@ -4558,6 +4923,11 @@
                     "minItems": 2,
                     "maxItems": 2
                   },
+                  "busY": {
+                    "type": "number",
+                    "minimum": -5000,
+                    "maximum": 5000
+                  },
                   "endpoints": {
                     "type": "array",
                     "items": {
@@ -4706,7 +5076,7 @@
   },
   {
     "name": "jlc_eda_stop_work_project",
-    "description": "native_timeout 停止唯一未决原生超时路由；rolled_back_ui 保全成功观察后失效并完全回到运行前的 GUI 阶段。两端保存、原生全档案、新磁盘、原内容/归属保持核对后关闭；原成功路由基线和失败记录保留，operationSucceeded/designReady=false。关闭未知只读协调，不重发。",
+    "description": "batch_readback_mismatch 仅保全首批落线覆盖回读不一致的隐藏失败副本。batch_drc_divergence 仅保全写铜后当前与重开 DRC 不一致的失败副本。native_timeout 停止唯一未决原生超时路由。rolled_back_ui 保全成功观察后失效并完全回到运行前的 GUI 阶段。两端保存、原生全档案、新磁盘、原内容/归属保持核对后关闭。原成功路由基线和失败记录保留，operationSucceeded/designReady=false。关闭未知只读协调，不重发。",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -4748,7 +5118,9 @@
           "enum": [
             "native_timeout",
             "rolled_back_ui",
-            "file_partial"
+            "file_partial",
+            "batch_drc_divergence",
+            "batch_readback_mismatch"
           ],
           "default": "native_timeout"
         },
@@ -4869,6 +5241,11 @@
                     },
                     "minItems": 2,
                     "maxItems": 2
+                  },
+                  "busY": {
+                    "type": "number",
+                    "minimum": -5000,
+                    "maximum": 5000
                   },
                   "endpoints": {
                     "type": "array",
@@ -5158,7 +5535,7 @@
   },
   {
     "name": "jlc_eda_export_manufacturing",
-    "description": "从指定工程路径自动发现单板与文档，在新隔离读取上下文导出本地Gerber/BOM/贴片坐标和预览，解析实际文件并给出中文制造检查。源不改写、导出未知不重放；verify仅复核完整已捕获文件。文件生成与制造资格分别报告。",
+    "description": "从指定工程路径自动发现单板与文档，在新隔离读取上下文导出本地Gerber/BOM/贴片坐标和预览，解析实际文件并给出中文制造检查。源不改写、导出未知不重放；verify 复核已捕获文件，review_dfm 从同一 Gerber 与主钻带测量双面阻焊、锡膏、孔环和丝印，输出位号与坐标。plan_silk 对已验证制造包自动计算顶层位号避让，返回供 incremental_pcb 使用的 changes，原件不变。",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -5186,9 +5563,35 @@
           "enum": [
             "generate",
             "verify",
-            "refresh_previews"
+            "refresh_previews",
+            "review_dfm",
+            "plan_silk"
           ],
           "default": "generate"
+        },
+        "silk": {
+          "type": "object",
+          "properties": {
+            "gap": {
+              "type": "number",
+              "minimum": 0.15,
+              "maximum": 1
+            },
+            "radius": {
+              "type": "number",
+              "minimum": 0.5,
+              "maximum": 8
+            },
+            "locked": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "maxItems": 30
+            }
+          },
+          "additionalProperties": false
         },
         "assembly": {
           "type": "string",
@@ -5273,6 +5676,29 @@
         "changes": {
           "type": "object",
           "properties": {
+            "silkBinding": {
+              "type": "object",
+              "properties": {
+                "sourceSha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "designSha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "labelsSha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                }
+              },
+              "required": [
+                "sourceSha256",
+                "designSha256",
+                "labelsSha256"
+              ],
+              "additionalProperties": false
+            },
             "viaMoves": {
               "type": "array",
               "items": {
@@ -5731,6 +6157,11 @@
                         "minItems": 2,
                         "maxItems": 2
                       },
+                      "busY": {
+                        "type": "number",
+                        "minimum": -5000,
+                        "maximum": 5000
+                      },
                       "endpoints": {
                         "type": "array",
                         "items": {
@@ -6162,6 +6593,11 @@
                     },
                     "minItems": 2,
                     "maxItems": 2
+                  },
+                  "busY": {
+                    "type": "number",
+                    "minimum": -5000,
+                    "maximum": 5000
                   },
                   "endpoints": {
                     "type": "array",
@@ -7438,6 +7874,267 @@
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "jlc_eda_read_board_snapshot",
+    "description": "从单板单页工程的全新检查副本读取器件、焊盘、板框、铜线、规则、端点及缺口。返回本地快照路径并关闭检查会话。仅供诊断与离线试算，不写原工程。",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "jlc_eda_preview_placement",
+    "description": "按已核实快照进行离线初排和候选试布。机械尺寸和距离用 mm，板框原点为左上角，Y 向上。固定位置与边约束按器件唯一标识，距离绑定焊盘 ID。仅生成本地对比报告。",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "snapshotPath": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "constraints": {
+          "type": "object",
+          "properties": {
+            "board": {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": "number",
+                  "minimum": -300,
+                  "maximum": 300
+                },
+                "y": {
+                  "type": "number",
+                  "minimum": -300,
+                  "maximum": 300
+                },
+                "width": {
+                  "type": "number",
+                  "minimum": -300,
+                  "maximum": 300,
+                  "exclusiveMinimum": 0
+                },
+                "height": {
+                  "type": "number",
+                  "minimum": -300,
+                  "maximum": 300,
+                  "exclusiveMinimum": 0
+                }
+              },
+              "required": [
+                "x",
+                "y",
+                "width",
+                "height"
+              ],
+              "additionalProperties": false
+            },
+            "edgeClearance": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 300
+            },
+            "componentClearance": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 300
+            },
+            "locks": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160
+                  },
+                  "x": {
+                    "type": "number",
+                    "minimum": -300,
+                    "maximum": 300
+                  },
+                  "y": {
+                    "type": "number",
+                    "minimum": -300,
+                    "maximum": 300
+                  },
+                  "rotation": {
+                    "type": "number",
+                    "enum": [
+                      0,
+                      90,
+                      180,
+                      270
+                    ]
+                  }
+                },
+                "required": [
+                  "key",
+                  "x",
+                  "y",
+                  "rotation"
+                ],
+                "additionalProperties": false
+              },
+              "maxItems": 30,
+              "default": []
+            },
+            "ports": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160
+                  },
+                  "edge": {
+                    "type": "string",
+                    "enum": [
+                      "left",
+                      "right",
+                      "top",
+                      "bottom"
+                    ]
+                  },
+                  "rotation": {
+                    "type": "number",
+                    "enum": [
+                      0,
+                      90,
+                      180,
+                      270
+                    ]
+                  }
+                },
+                "required": [
+                  "key",
+                  "edge",
+                  "rotation"
+                ],
+                "additionalProperties": false
+              },
+              "maxItems": 30,
+              "default": []
+            },
+            "keepouts": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "x": {
+                    "type": "number",
+                    "minimum": -300,
+                    "maximum": 300
+                  },
+                  "y": {
+                    "type": "number",
+                    "minimum": -300,
+                    "maximum": 300
+                  },
+                  "width": {
+                    "type": "number",
+                    "minimum": -300,
+                    "maximum": 300,
+                    "exclusiveMinimum": 0
+                  },
+                  "height": {
+                    "type": "number",
+                    "minimum": -300,
+                    "maximum": 300,
+                    "exclusiveMinimum": 0
+                  },
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160
+                  }
+                },
+                "required": [
+                  "x",
+                  "y",
+                  "width",
+                  "height",
+                  "id"
+                ],
+                "additionalProperties": false
+              },
+              "maxItems": 32,
+              "default": []
+            },
+            "distances": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "from": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160
+                  },
+                  "to": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160
+                  },
+                  "maximum": {
+                    "type": "number",
+                    "minimum": -300,
+                    "maximum": 300,
+                    "exclusiveMinimum": 0
+                  }
+                },
+                "required": [
+                  "from",
+                  "to",
+                  "maximum"
+                ],
+                "additionalProperties": false
+              },
+              "maxItems": 64,
+              "default": []
+            }
+          },
+          "required": [
+            "edgeClearance",
+            "componentClearance"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "snapshotPath",
+        "constraints"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
       "openWorldHint": false
     }
   }

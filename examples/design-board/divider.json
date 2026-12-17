@@ -1,0 +1,19 @@
+{
+  "action": "plan",
+  "brief": {
+    "name": "5V 传感器 ADC 分压板",
+    "circuit": {
+      "kind": "divider",
+      "maxInputV": 5.25,
+      "maxOutputV": 3.3,
+      "targetRatio": 0.6,
+      "sourceOhmMax": 100,
+      "loadOhmMin": 1000000,
+      "capNF": 10
+    },
+    "board": {
+      "widthMM": 26,
+      "heightMM": 16
+    }
+  }
+}

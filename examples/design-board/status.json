@@ -1,0 +1,39 @@
+{
+  "action": "plan",
+  "brief": {
+    "name": "磨豆机状态显示板",
+    "circuit": {
+      "kind": "busBoard",
+      "mcu": "auto",
+      "flashKB": 6,
+      "inputV": 3.3,
+      "peerV": 3.3,
+      "loadMA": 34,
+      "ambientC": 40,
+      "spi": {
+        "maxHz": 330000
+      },
+      "modules": {
+        "display": {
+          "bus": "spi"
+        },
+        "key": true,
+        "uart": false,
+        "indicator": true
+      },
+      "sramBytes": 320
+    },
+    "board": {
+      "widthMM": 52,
+      "heightMM": 39,
+      "layers": 2,
+      "ports": {
+        "power": "top",
+        "updi": "right",
+        "display": "left",
+        "key": "bottom",
+        "indicator": "bottom"
+      }
+    }
+  }
+}

@@ -15,6 +15,20 @@ const defaults = [
  ['PRIMITIVE','PROPERTY',{layerId:0,display:false,color:null}],
  ...Object.entries({CURSOR:'#00ffff',BACKGROUND:'#000000',GRID:'#ffffff',BOLDGRID:'#ffffff',COORDINATEAXIS:'#ffffff',SELECTBOX:'#00ffff'}).map(([name,color])=>['PRIMITIVE',name,{display:true,color}]),
 ].map(([type,name,body])=>({type,id:JSON.stringify([type,name]),body}));
+// In 4.1.128 the per-layer display keys carry their layer in the ID.
+// Only the complete initialization of a previously absent set is recognized.
+const layeredDefaults=[
+ defaults[0],
+ ...[0,48,49,50,51,53,56].map(layer=>({type:'PRIMITIVE',id:JSON.stringify(['PRIMITIVE','ALL',layer]),body:{display:layer===0,color:null}})),
+ ...defaults.slice(2,7).map(r=>{const {layerId,...body}=r.body;return{type:r.type,id:JSON.stringify([...JSON.parse(r.id),layerId]),body};}),
+ ...defaults.slice(7)
+];
+const layeredSpec=r=>layeredDefaults.find(p=>p.type===r.type&&p.id===r.id);
+const layeredAnchor=d=>fingerprint({docType:d.docType,records:sorted(d.rows.filter(r=>!layeredSpec(r))),tombstones:d.tombstones??[]});
+function layeredState(d) {
+ const present=d.rows.filter(layeredSpec);
+ return (!present.length||present.length===layeredDefaults.length&&present.every(r=>equal(r.body,layeredSpec(r).body)))&&!d.rows.some(r=>spec(r)&&!layeredSpec(r));
+}
 const equal=(a,b)=>fingerprint(a)===fingerprint(b);
 const rowsFor=(d,p)=>d?.rows.filter(r=>r.type===p.type&&r.id===p.id)??[];
 const spec=r=>defaults.find(p=>p.type===r.type&&p.id===r.id);
@@ -27,6 +41,10 @@ function legacy(p){return p.type==='PRIMITIVE'&&(p.id==='["PRIMITIVE","ALL"]'&&e
 function registered(p,d){
  if(d?.docType!=='FOOTPRINT'||!unique(d))return false;
  if(p.qualification===undefined)return legacy(p);
+ if(p.qualification==='native-footprint-defaults-v4.1.128'){
+  const expected=layeredSpec(p);
+  return p.before===null&&expected&&equal(p.after,expected.body)&&p.modelSource===source(d)&&/^[a-f0-9]{32}\|[a-f0-9]{32}$/.test(p.modelSource)&&p.modelAnchor===layeredAnchor(d)&&layeredState(d);
+ }
  const expected=spec(p);
  return p.qualification==='native-footprint-defaults-v4.1.71'&&p.before===null&&expected&&equal(p.after,expected.body)&&p.modelSource===source(d)&&/^[a-f0-9]{32}\|[a-f0-9]{32}$/.test(p.modelSource)&&p.modelAnchor===anchor(d);
 }
@@ -37,11 +55,15 @@ export function managerViewChanges(beforeData,afterData,footprintIds){
   if(a?.docType!=='FOOTPRINT'||b?.docType!=='FOOTPRINT'||!unique(a)||!unique(b))continue;
   // Only initialize an absent, source-bound configuration set. All existing
   // footprint records, including geometry, rules and net mappings remain exact.
-  const fresh=a.rows.every(r=>!spec(r))&&/^[a-f0-9]{32}\|[a-f0-9]{32}$/.test(source(a)??'')&&source(a)===source(b)&&equal(a.tombstones,b.tombstones)&&a.rows.every(r=>{const n=rowsFor(b,r);return n.length===1&&equal(r.body,n[0].body);})&&b.rows.filter(r=>!rowsFor(a,r).length).every(r=>{const p=spec(r);return p&&equal(p.body,r.body);});
+  const unchanged=/^[a-f0-9]{32}\|[a-f0-9]{32}$/.test(source(a)??'')&&source(a)===source(b)&&equal(a.tombstones,b.tombstones)&&a.rows.every(r=>{const n=rowsFor(b,r);return n.length===1&&equal(r.body,n[0].body);});
+  const added=b.rows.filter(r=>!rowsFor(a,r).length);
+  const fresh=unchanged&&a.rows.every(r=>!spec(r))&&added.every(r=>{const p=spec(r);return p&&equal(p.body,r.body);});
+  const layered=unchanged&&!a.rows.some(r=>spec(r)||layeredSpec(r))&&added.length===layeredDefaults.length&&added.every(r=>layeredSpec(r))&&layeredState(b);
   for(const r of b.rows){
    const old=rowsFor(a,r)[0];if(old&&equal(old.body,r.body))continue;
    const p={uuid,type:r.type,id:r.id,before:old?.body??null,after:r.body};
-   if(fresh&&spec(r))changes.push({...p,qualification:'native-footprint-defaults-v4.1.71',modelSource:source(a),modelAnchor:anchor(a),reason:r.type==='NET'?'Exact empty-name default net configuration; no class, differential or equal-length group, default ratline visibility. Connectivity remains in unchanged primitive/PAD_NET records.':'Exact native footprint preview display/color configuration; no geometry or rules changed.'});
+   if(layered&&layeredSpec(r))changes.push({...p,qualification:'native-footprint-defaults-v4.1.128',modelSource:source(a),modelAnchor:layeredAnchor(a),reason:'Exact 19-row native footprint preview initialization including the empty default net. Existing records and deletions unchanged.'});
+   else if(fresh&&spec(r))changes.push({...p,qualification:'native-footprint-defaults-v4.1.71',modelSource:source(a),modelAnchor:anchor(a),reason:r.type==='NET'?'Exact empty-name default net configuration; no class, differential or equal-length group, default ratline visibility. Connectivity remains in unchanged primitive/PAD_NET records.':'Exact native footprint preview display/color configuration; no geometry or rules changed.'});
    else if(legacy(p))changes.push({...p,reason:'Observed native Device Manager preview display filter only; all geometric and dependency records remain exact.'});
   }
  }

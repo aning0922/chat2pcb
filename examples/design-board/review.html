@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-Hans"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'">
+<title>独立评价 · DIY 小板助手</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f5f4;color:#15363c;font:16px/1.65 -apple-system,"PingFang SC",sans-serif}
+header{background:#093941;color:white}main,header div{max-width:980px;margin:auto;padding:24px}
+header a{color:#ade1d9}h1,h2,p{margin:6px 0 13px}h1{font-size:clamp(24px,4vw,34px)}h2{font-size:20px}
+main{display:grid;grid-template-columns:1.35fr 1fr;gap:16px}section{min-width:0;border-radius:15px;padding:22px;background:white;border:1px solid #d9e6e5}
+input,select,button{font:inherit;width:100%;padding:10px;border:1px solid #9cbbb9;border-radius:8px;background:white;color:inherit}
+label{display:block;margin:0 0 16px;font-weight:600}input,select{display:block;font-weight:400;margin-top:4px}button{background:#00675c;color:white;cursor:pointer;font-weight:bold}
+button:disabled{background:#dde9e8;color:#476d6c;cursor:default}pre,code{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px}
+pre{padding:12px;background:#e8f4ef;border-radius:8px}small{font-size:14px}#info{font-size:15px;color:#4e6766}
+[hidden]{display:none}@media(max-width:740px){main{grid-template-columns:1fr;padding:14px}section{padding:16px}}
+</style></head>
+<body><header><div><a href="start.html">DIY 小板助手　/　返回新建设计</a><h1>独立复核与局部重布</h1>
+<p>原工程和选案照常保留。此页仅生成请求文件，全程在本机操作。</p></div></header>
+<main><section><h2>1　选复核内容</h2>
+<label>对象<select id="mode"><option value="review">已完成的双层主控外设板</option><option value="replay">交付包内的历史对照</option>
+<option value="advise">局部重布 · 先离线试算</option>
+<option value="power">供电与回地 · 离线试算</option>
+<option value="reference">信号参考地 · 联合试算</option>
+<option value="test-advice">局部重布 · 写入隐藏副本并择优</option>
+<option value="select-advice">局部重布 · 复核已完成的副本</option></select></label>
+<p id="description"></p>
+<label id="source">设计目录<input id="design" placeholder="/local/designs/board" autocomplete="off" spellcheck="false"></label>
+<label>K5.1 本地包<input id="kit" placeholder="/local/PCB-K45-local.zip" autocomplete="off" spellcheck="false"></label>
+<label><span id="destTitle">报告新目录</span><input id="dest" placeholder="/local/reports/review-01" autocomplete="off" spellcheck="false"></label>
+<small id="directions"></small></section>
+<section><h2>2　生成并运行请求</h2><p id="info" role="status"></p><pre id="preview" hidden></pre>
+<button type="button" id="save" disabled>保存 audit.json</button>
+<p>把下载的文件放到工具解压目录，在该目录运行</p>
+<pre>./jlc-eda design-board audit.json</pre>
+<p id="result"></p><small id="runtime"></small></section></main>
+<script>
+const el=id=>document.getElementById(id);
+function update(){
+ const mode=el('mode').value,action=['power','reference'].includes(mode)?'advise':mode,single=['review','advise'].includes(action),value=id=>el(id).value.trim();
+ const resume=['test-advice','select-advice'].includes(action),write=action==='test-advice';
+ el('source').hidden=!single;
+ el('destTitle').textContent=resume?'已有试算目录':'报告新目录';
+ el('directions').textContent=resume?'填上一步保存 advice.html 的目录。保持原工程和报告完整。':'填写绝对路径。先建立父目录，最后一级留给工具新建。知识库包单独提供。';
+ el('result').textContent='运行后打开目录里的 '+(resume?'comparison.html，供电实测另有 power.html':action==='advise'?'advice.html':'review.html')+'。';
+ el('runtime').textContent=(write?'将派生最多六个隐藏副本。请确保专业版可用。': '本次不会打开编辑器。')+
+   (resume||action==='advise'?'需配置本机 easyeda-agent 求解器。':'')+'需单独的 K5.1 包与离线环境。硬件另验。';
+ el('description').textContent=single?'初版可单独评价。填写调位版目录时会自动找回原版并排比较。请保留包括重开记录和制造包在内的全部文件。':'复算 10 组归档试布和研发组的 50 项指标、225 组回路。无需另选设计。';
+ if(action==='advise')el('description').textContent='从已验收的工程识别同面多次换层。锁定所有元件，先试单条信号，再试配合一条供电支路。';
+ if(mode==='reference')el('description').textContent='从关盘铜层找出覆盖不足或缺口较长的信号，尝试成组重布，在隐藏副本核对接入面、供电与回地。';
+ if(mode==='power')el('description').textContent='局部重布供电或地线，优先缩短储能、去耦和驱动回程。固定器件，最多实测一组，允许增加两个过孔。';
+ if(resume)el('description').textContent=write?'运行命令后按试算名单逐一写入新副本。每组都要保存关闭、重开和核对制造图，全部完成后再选案。原件不变。':'读取已有副本，重新计算实测选择。缺少任一组回执时不作选案，不会补写工程。';
+ const q={action,knowledgeKit:value('kit'),[resume?'adviceDirectory':'outputDirectory']:value('dest')};
+ if(single)q.designDirectory=value('design');
+ const files=Object.values(q).slice(1);
+ if(['power','reference'].includes(mode))q.goal=mode;
+ let msg=files.some(p=>!p.startsWith('/')||p.length<2)?'请补全本机绝对路径。':
+   !/\.zip$/i.test(q.knowledgeKit)?'请选择本地 ZIP 包。':
+   single&&(q.outputDirectory+'/').startsWith(q.designDirectory.replace(/\/+$/,'')+'/')?'请将报告放在设计目录之外。':'';
+ el('save').disabled=el('preview').hidden=!!msg;
+ el('info').textContent=msg||(write?'此请求包含写板操作，只在新副本中执行。':'请核对路径。运行时将重新检查文件和目录。');
+ el('preview').textContent=msg?'':JSON.stringify(q,null,2);
+}
+document.addEventListener('input',update);
+el('save').onclick=()=>{
+ update();if(el('save').disabled)return;
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob([el('preview').textContent+'\n'],{type:'application/json'}));
+ a.download='audit.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),15000);
+};
+update();
+</script></body></html>

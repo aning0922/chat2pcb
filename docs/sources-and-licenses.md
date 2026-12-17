@@ -1,12 +1,12 @@
 # 来源与分发边界
 
-本地候选 0.11.0-alpha.3，整理日期 2026-10-10。公开发布仍待维护者验收。
+CopperBrief 0.12.0-alpha.1 · 原项目版权署名保留。示例 JSON 为功能需求，网页表单和滤波示意图由本项目编写。独立求解器、可选知识库及其原始资料、用户工程和制造输出均不随包分发。
 
 | 内容 | 来源与处理 |
 |---|---|
 | `src/*.mjs`、Skill、原有测试代码 | 从既有 0.10.0-p4-e 项目实现按白名单抽取；自有实现采用根目录 MIT 许可。后续 A6–A10 包含模型源码读取、受控同步、布局/路由核验、兼容换料和实验性说明编辑；当前范围见 [开发进展](development-status.md)。 |
 | `src/board-geometry.ts` | 从原项目的同名 TypeScript 几何模块逐字提取，无外部 import。构建用 esbuild 去除类型，生成被忽略的同目录 `.mjs`；算法保持。对应 13 项原数学测试一起保留。 |
-| `tests/fixtures/public-tools.json` | 从本项目编译公共 MCP 的 tools/list 提取，记录当前开发版的 35 工具描述及 JSON Schema；后续扩展与历史基线分别记录。没有工程、模型、账户或会话记录。 |
+| `tests/fixtures/public-tools.json` | 从本项目编译公共 MCP 的 tools/list 提取，记录当前开发版的 37 工具描述及 JSON Schema；后续扩展与历史基线分别记录。没有工程、模型、账户或会话记录。 |
 | 其他离线 fixture | 测试代码及 synthetic-footprint-preview.json 内手写的短 JSON、虚构身份、数学坐标、字符串和原生格式片段；是解析/拒绝行为的合成输入，不是实际保存证据。新增几何用例由本项目编写。 |
 | 本轮构建脚本、文档与 RC 需求 | 本项目编写，MIT。RC 仅为需求、连接表和复现规格，尚无可分发原生板图或硬件成品。 |
 | 打包 npm 运行依赖 | 从锁文件固定解析，构建逐项收集实际打入 bundle 的许可证全文；见 `THIRD_PARTY_NOTICES.txt`。构建遇到缺失声明或正文即失败。各依赖保留原许可，不改授 MIT。 |
@@ -26,4 +26,4 @@
 
 这也意味着 Alpha 首轮没有“已公开可复现的完整硬件样板”资格。后续由助手使用可用原生界面创建全新空白模板开始，实际料号现场复核；是否公开其模型/原生文件需另行核实。源码开源与硬件文件许可分别处理。[GitHub 许可证说明](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/licensing-a-repository)。
 
-README 的四层 PCB 封面是项目原创概念图。RC 电路图根据[公开示例的连接表](../examples/rc-filter/requirements.json)重绘，标出 C1 的换料位置。两幅插图和中英文 README 均采用 [MIT 许可](../LICENSE)。
+README 的低通示意图根据 filter.json 的离线试算结果绘制。RC 电路图根据[公开示例的连接表](../examples/rc-filter/requirements.json)重绘，标出 C1 的换料位置。两幅插图和中英文 README 均采用 [MIT 许可](../LICENSE)。

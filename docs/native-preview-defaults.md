@@ -25,3 +25,9 @@ PRIMITIVE 是渲染/拾取配置，其 DRC/BOARDSHAPE/PARTITION 名称不是对�
 A9 第一次 adopt_replace 已完整捕获，partProof matched，但保持证明失败，代码在 replace-save 前返回；journal 没有 replacement、保存 intent 或同步 intent。本次仅沿同 requestId 再读取验证已发生的替换；证明通过后首次发出保存，不重放替换。该条件不是 unknown 写入的通用重试许可。
 
 A9-R1 后续正常 PCB 导入还实测到声明目标 C1 的存储角度 270→-90。仅在既有目标 uniqueId/原实例映射、真实料号/保留模型与完整其余属性保持路径内，接纳 [-360,360] 内精确 90 整数倍且相差整周的表示；不使用角度容差，不接纳实际转角、额外整周或任意非目标变化。原始 before/after 和 angleRepresentation 证明单列。此处是已声明目标的比较期望值，不是全档案角度归一化。9 个真实 PCB 捕获用例与默认测试覆盖；原全局保持 270→-90 未声明变化仍拒绝。
+
+### 4.1.128 的封装预览
+
+在独立 RC 副本中，器件管理器保留原符号与封装进行无源器件换料时，首次预览写入了 19 项配置。这里按实际读回限定范围。空名 NET、6 项背景与光标等颜色延用原值。DRC、PROHIBITEDREGION、BOARDSHAPE、PARTITION 和 PROPERTY 的层 0 移到记录 ID 中。ALL 在层 0 显示，48、49、50、51、53、56 隐藏，颜色均为空。
+
+仅识别从全缺席到完整 19 项的增加。来源、几何、所有已有主体和删除记录必须一致。新旧键混用、额外字段、部分新增或非默认网络均不可登记。目标实例的隐藏 Symbols 和 Footprints 只能成对出现，值和样式必须为空。Footprint 仍须精确指向原封装，新增删除线字段仅接受 false。

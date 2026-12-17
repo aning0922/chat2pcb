@@ -211,7 +211,7 @@ test('relocated bundle speaks MCP without node_modules or a fixed working direct
     client = new Client({ name: 'p1-portability-test', version: '1.0.0' });
     await client.connect(transport);
     const list = await client.listTools();
-    assert.equal(list.tools.length, 35);
+    assert.equal(list.tools.length, 37);
     const incremental=list.tools.find(t=>t.name==='jlc_eda_incremental_pcb');
     assert.ok(incremental);
     assert.deepEqual([...incremental.inputSchema.required].sort(),['outputDirectory','phase','requestId','sourcePath']);
@@ -221,7 +221,7 @@ test('relocated bundle speaks MCP without node_modules or a fixed working direct
     for(const key of ['sessionId','expectedProjectUuid','pcbDocumentUuid','code'])assert.equal(incremental.inputSchema.properties[key],undefined);
     const changes=incremental.inputSchema.properties.changes;
     assert.equal(changes.type,'object');assert.equal(changes.additionalProperties,false);
-    assert.deepEqual(Object.keys(changes.properties).sort(),['addLines','addVias','labels','lineEdits','stencils','viaMoves']);
+    assert.deepEqual(Object.keys(changes.properties).sort(),['addLines','addVias','labels','lineEdits','silkBinding','stencils','viaMoves']);
     assert.equal(changes.properties.stencils.items.properties.modelPolicy.const,'selected_instance');
     for(const key of ['viaMoves','addVias']){const point=changes.properties[key].items.properties[key==='viaMoves'?'from':'at'];assert.equal(Array.isArray(point.items),false);assert.equal(point.items.type,'number');assert.equal(point.minItems,2);assert.equal(point.maxItems,2);}
     assert.equal(incremental.annotations.destructiveHint,false);
@@ -239,7 +239,7 @@ test('relocated bundle speaks MCP without node_modules or a fixed working direct
     assert.ok(manufacturing);
     assert.deepEqual([...manufacturing.inputSchema.required].sort(),['outputDirectory','requestId','sourcePath']);
     for(const key of ['sourcePath','outputDirectory','requestId'])assert.equal(manufacturing.inputSchema.properties[key].type,'string');
-    assert.deepEqual(manufacturing.inputSchema.properties.phase.enum,['generate','verify','refresh_previews']);
+    assert.deepEqual(manufacturing.inputSchema.properties.phase.enum,['generate','verify','refresh_previews','review_dfm','plan_silk']);
     assert.equal(manufacturing.annotations.destructiveHint,false);
     assert.equal(manufacturing.annotations.readOnlyHint,false);
     assert.ok(list.tools.some(x=>x.name==='jlc_eda_stop_work_project'));
@@ -249,4 +249,24 @@ test('relocated bundle speaks MCP without node_modules or a fixed working direct
     assert.equal(answer.structuredContent.editorConnected, true);
     assert.equal(diagnostics, '');
   } finally { await client?.close(); await transport?.close(); await rm(dir, { recursive: true, force: true }); }
+});
+
+test('headless-only launch rejects visible work, activated windows, stale and ambiguous sessions',async()=>{
+ let rows=[];const seen=[];
+ const a=new JlcEdaAdapter({env:{JLC_EDA_HEADLESS_ONLY:'1'},executable:'/unused',
+  runner:async(_,args)=>{seen.push(args.join(' '));return{value:args[0]==='session'&&args[1]==='list'?rows:{status:'ok'}};}});
+ const denied=e=>e.code==='BACKGROUND_ONLY_SESSION_REQUIRED'&&e.status==='needs_ui';
+ const result=await a.dispatch('jlc_eda_create_work_project',{renderMode:'visible',requestId:'A1',outputDirectory:'/unused-path',blankTemplatePath:'/unused/blank.eprj2'});
+ assert.equal(result.code,'BACKGROUND_ONLY_VISIBLE_REQUEST');assert.equal(result.nativeMutationRequested,false);
+ for(const argv of [['activate'],['open','--path','x'],['open','--headless','false'],['open','--headless','true','--headless','false']])await assert.rejects(a.call(argv),denied);
+ assert.equal(seen.length,0);
+ const sid='abc',live={sessionId:sid,origin:'cli',status:'alive',headless:true};
+ for(rows of [[],[live,live],[{...live,headless:false}],[{...live,headless:null}],[{...live,origin:'user'}],[{...live,status:'closed'}]]){
+  await assert.rejects(a.call(['invoke','--session',sid]),denied);
+  await assert.rejects(a.call(['session','close','--session',sid]),denied);
+ }
+ assert.ok(seen.every(v=>v==='session list'));
+ rows=[live];await a.call(['invoke','--session',sid]);
+ assert.equal(seen.at(-1),'invoke --session abc');
+ rows=[];await a.call(['session','list']);await assert.rejects(a.call(['invoke','--session',sid]),denied);
 });

@@ -114,6 +114,20 @@ async function readFacts(p) {
       coverage: { mechanicalBodyBoundsVerified: false, model3dDimensionsVerified: false,
         note: 'Terminal bounds are not mechanical body size. Native coordinates are not inferred from a footprint name.' } };
   }
+  if (p.operation === 'pcb_netlist') {
+    const matches = async () => {
+      const doc = await eda.dmt_SelectControl.getCurrentDocumentInfo();
+      return await sameProject() && doc?.uuid === p.documentUuid &&
+        doc.parentProjectUuid === p.expectedProjectUuid && doc.documentType === 3;
+    };
+    if (!await matches()) return {status:'unknown',code:'DOCUMENT_NOT_READY_OR_CHANGED'};
+    const source = await eda.pcb_Net.getNetlist('JLCEDA');
+    if (typeof source !== 'string' || !source || source.length > 2*1024*1024)
+      return {status:'unsupported',code:'PCB_NETLIST_UNAVAILABLE'};
+    if (!await matches()) return changed();
+    return {status:'ok',source,sourceApi:'eda.pcb_Net.getNetlist',
+      projectUuid:p.expectedProjectUuid,documentUuid:p.documentUuid};
+  }
   if (p.operation === 'netlist') {
     const matches = async () => {
       const doc = await eda.dmt_SelectControl.getCurrentDocumentInfo();

@@ -10,9 +10,19 @@ export function replacementPreservation(before,after,target,pageUuid,{priorModel
  const rows=archiveSources(before.schematicData).get(pageUuid).rows,edits=[],newRows=archiveSources(after.schematicData).get(pageUuid).rows,expectedValues={...t.model.part.parameters,Device:deviceId,Footprint:old.footprint.uuid,Symbol:old.symbol.uuid,Designator:old.designator,'Unique ID':old.uniqueId,Name:old.name};
  for(const row of rows.filter(r=>r.header.type==='ATTR'&&r.body.parentId===old.id)){
   const actual=newRows.find(r=>r.header.type==='ATTR'&&r.header.id===row.header.id);if(!actual){issues.push({code:'PASSIVE_REPLACEMENT_OLD_ATTRIBUTE_REMOVED',id:row.header.id});continue;}if(fingerprint(row.body)===fingerprint(actual.body))continue;
-  const k=row.body.key,want=expectedValues[k];if(want===undefined||String(actual.body.value)!==String(want)){issues.push({code:'PASSIVE_REPLACEMENT_ATTRIBUTE_OUTSIDE_CANDIDATE',key:k,expected:want,actual:actual.body.value});continue;}const style={...row.body,value:actual.body.value};if(actual.body.zIndex!==row.body.zIndex&&Number.isInteger(actual.body.zIndex)&&actual.body.zIndex>=-2&&actual.body.zIndex<=rows.filter(r=>r.body.parentId===old.id).length+5)style.zIndex=actual.body.zIndex;if(row.body.strikeout===undefined&&actual.body.strikeout===false&&['Symbol','Device'].includes(k))style.strikeout=false;edits.push({type:'ATTR',id:row.header.id,after:style});
+  const k=row.body.key,want=expectedValues[k];if(want===undefined||String(actual.body.value)!==String(want)){issues.push({code:'PASSIVE_REPLACEMENT_ATTRIBUTE_OUTSIDE_CANDIDATE',key:k,expected:want,actual:actual.body.value});continue;}const style={...row.body,value:actual.body.value};if(actual.body.zIndex!==row.body.zIndex&&Number.isInteger(actual.body.zIndex)&&actual.body.zIndex>=-2&&actual.body.zIndex<=rows.filter(r=>r.body.parentId===old.id).length+5)style.zIndex=actual.body.zIndex;if(row.body.strikeout===undefined&&actual.body.strikeout===false&&['Symbol','Device','Footprint'].includes(k))style.strikeout=false;edits.push({type:'ATTR',id:row.header.id,after:style});
  }
- for(const row of newRows.filter(r=>r.header.type==='ATTR'&&r.body.parentId===old.id&&!rows.some(o=>o.header.type===r.header.type&&o.header.id===r.header.id))){const want=expectedValues[row.body.key];if(want===undefined||String(row.body.value)!==String(want))issues.push({code:'PASSIVE_REPLACEMENT_NEW_ATTRIBUTE_UNPLANNED',key:row.body.key,value:row.body.value});}
+ const inserted=newRows.filter(r=>r.header.type==='ATTR'&&r.body.parentId===old.id&&!rows.some(o=>o.header.type===r.header.type&&o.header.id===r.header.id));
+ const plural=['Symbols','Footprints'];
+ const maxIndex=Math.max(-1,...newRows.filter(r=>r.header.type==='ATTR'&&r.body.parentId===old.id&&!plural.includes(r.body.key)&&Number.isInteger(r.body.zIndex)).map(r=>r.body.zIndex));
+ const emptyPair=plural.every(key=>inserted.filter(r=>r.body.key===key).length===1&&!rows.some(r=>r.header.type==='ATTR'&&r.body.parentId===old.id&&r.body.key===key));
+ for(const {body} of inserted){
+  if(plural.includes(body.key)){
+   const nullFields=['x','y','rotation','color','fontFamily','fontSize','fontWeight','italic','underline','align','value','fillColor'];
+   if(emptyPair&&body.keyVisible===false&&body.valueVisible===false&&Number.isInteger(body.zIndex)&&body.zIndex===maxIndex+plural.indexOf(body.key)&&Object.keys(body).length===nullFields.length+5&&nullFields.every(k=>body[k]===null))continue;
+  }else if(expectedValues[body.key]!==undefined&&String(body.value)===String(expectedValues[body.key]))continue;
+  issues.push({code:'PASSIVE_REPLACEMENT_NEW_ATTRIBUTE_UNPLANNED',key:body.key,value:body.value});
+ }
  const componentRow=rows.find(r=>r.header.type==='COMPONENT'&&r.header.id===old.id),actualComponent=newRows.find(r=>r.header.type==='COMPONENT'&&r.header.id===old.id),attrs={...componentRow.body.attrs},oldDevice=old.device.uuid?.uuid??old.device.uuid;
  const alternative=JSON.parse(attrs.Devices??'[]');if(!alternative.some(x=>x.uuid===oldDevice))alternative.push({uuid:oldDevice,name:old.manufacturerPart,source:''});
  const safeAttrs={Devices:JSON.stringify(alternative),DeviceName:JSON.stringify({name:t.model.part.manufacturerPart,source:'',uuid:deviceId}),FootprintName:JSON.stringify({name:old.footprint.name,source:'',uuid:old.footprint.uuid}),isSwitchClose:false};

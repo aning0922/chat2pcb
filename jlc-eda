@@ -1,0 +1,24 @@
+#!/bin/sh
+set -eu
+base=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
+if [ -f "$base/plugins/jlc-eda/dist/server.mjs" ]; then
+  base="$base/plugins/jlc-eda"
+fi
+node_path=${JLC_EDA_NODE_PATH:-node}
+if [ -z "${JLC_EDA_NODE_PATH:-}" ] && ! command -v node >/dev/null 2>&1; then
+  node_path=${CODEX_MCP_NODE_PATH:-node}
+fi
+if ! "$node_path" -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 20 ? 0 : 1)' 2>/dev/null; then
+  echo '需要 Node.js 20 或以上版本。请安装 Node.js 或设置 JLC_EDA_NODE_PATH 指向 node 可执行文件。' >&2
+  exit 2
+fi
+if [ ! -f "$base/dist/server.mjs" ] || [ ! -f "$base/dist/cli.mjs" ]; then
+  echo '未找到运行文件。请解压完整 runtime ZIP，或从源码运行 npm run build。' >&2
+  exit 2
+fi
+case "${1:-help}" in
+  mcp) exec "$node_path" "$base/dist/server.mjs" ;;
+  doctor|example|help|-h|--help|--version|setup|status|start|remove|work-status)
+    exec "$node_path" "$base/scripts/clients.mjs" "$@" ;;
+  *) exec "$node_path" "$base/dist/cli.mjs" "$@" ;;
+esac

@@ -3,6 +3,9 @@ import {fingerprint} from './drawing.mjs';import {archiveSources,parseSource} fr
 const mil=x=>x/.0254,near=(a,b)=>Math.abs(a-b)<=.0001;
 export function planIncrement(changes,before){
  const document=before.document,native=before.physical.native,docs=archiveSources(before.data),pcb=docs.get(document.documentUuid),rows=pcb.rows,operations=[],changed=new Map(),vias=[];
+ if(native.objects.some(o=>o.kind==='Pour'||o.kind==='Poured')&&
+    (!changes.labels?.length||!changes.silkBinding||['lineEdits','viaMoves','addVias','addLines','stencils'].some(k=>changes[k]?.length)))
+   throw Error('INCREMENT_PLANE_LABELS_ONLY');
  const row=(type,id)=>{const a=rows.filter(r=>r.header.type===type&&r.header.id===id);if(a.length!==1)throw Error('INCREMENT_RECORD_AMBIGUOUS');return a[0];};
  const change=(type,id,body,apiProperty)=>{const old=row(type,id);if(changed.has(id))throw Error('INCREMENT_TARGET_DUPLICATE');const op={kind:type,id,before:old.body,after:body,apiProperty};operations.push(op);changed.set(id,op);};
  const selectedOverrides=new Set(changes.lineEdits.map(e=>{const a=native.objects.filter(x=>x.kind==='Line'&&x.net===e.net&&x.layer===e.layer&&near(x.startX,mil(e.from[0]))&&near(x.startY,mil(e.from[1]))&&near(x.endX,mil(e.to[0]))&&near(x.endY,mil(e.to[1])));if(a.length!==1)throw Error('INCREMENT_LINE_SELECTOR_AMBIGUOUS');return a[0].primitiveId;}));

@@ -1,4 +1,4 @@
-import {z} from 'zod';import {readFile} from 'node:fs/promises';import path from 'node:path';
+import {z} from 'zod/v3';import {readFile} from 'node:fs/promises';import path from 'node:path';
 import {fingerprint} from './drawing.mjs';import {digest} from './facts.mjs';import {load,persist} from './workflow.mjs';
 import {pcbBound,pcbSnapshot,comparePreservedPcbSnapshot} from './pcb.mjs';import {readOwnedRouting,compareRoutingCheckpoint,routingScript} from './p3.mjs';
 import {readNativeEvidence,losslessView} from './file-checkpoint.mjs';import {reconcileStageApiProjection} from './stage-api-projection.mjs';

@@ -1,0 +1,31 @@
+{
+  "action": "plan",
+  "brief": {
+    "name": "咖啡机数字传感器接口板",
+    "circuit": {
+      "kind": "busBoard",
+      "mcu": "auto",
+      "flashKB": 4,
+      "inputV": 5,
+      "peerV": 3.3,
+      "loadMA": 32,
+      "ambientC": 40,
+      "i2c": {
+        "kHz": 100,
+        "capPF": 120
+      }
+    },
+    "board": {
+      "widthMM": 48,
+      "heightMM": 36,
+      "layers": 2,
+      "ports": {
+        "power": "left",
+        "uart": "bottom",
+        "io": "right",
+        "i2c": "top",
+        "updi": "bottom"
+      }
+    }
+  }
+}

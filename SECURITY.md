@@ -2,13 +2,13 @@
 
 ## Current status / 当前状态
 
-`0.11.0-alpha.3` is an Alpha developer preview. It pins fflate 0.8.3 and MCP SDK 1.31.0 to address the previously identified dependency advisories. Earlier Alpha.1/Alpha.2 packages remain unchanged and should not be treated as patched. See the [dependency assessment](docs/dependency-security.md) and [validation record](docs/validation.md). No security maintenance period, bounty or response deadline is promised.
+Use the [current preview](https://github.com/aning0922/copperbrief/releases/tag/v0.12.0-alpha.1). Older archives remain available for reproducibility and contain outdated dependencies. See the [dependency assessment](docs/dependency-security.md). No security maintenance period, bounty or response deadline is promised.
 
 ## Private reporting / 私密报告
 
-Repository: [aning0922/codex-jlc-eda](https://github.com/aning0922/codex-jlc-eda).
+Repository · [aning0922/copperbrief](https://github.com/aning0922/copperbrief).
 
-Please use [Report a vulnerability](https://github.com/aning0922/codex-jlc-eda/security/advisories/new) to submit a private report. 请通过此链接私密报告安全问题。
+Please use [Report a vulnerability](https://github.com/aning0922/copperbrief/security/advisories/new) to submit a private report. 请通过此链接私密报告安全问题。
 
 请勿在普通Issue/PR中公开漏洞细节、利用载荷、令牌、真实工程或完整journal。若因权限等原因无法访问私密入口，只提交不含漏洞细节的联系请求。没有额外的安全邮箱或响应时限承诺。
 

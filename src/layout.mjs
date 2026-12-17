@@ -1,5 +1,5 @@
 import {MAX_BOARD_COMPONENTS} from './facts.mjs';
-import {z} from 'zod';
+import {z} from 'zod/v3';
 import {equivalentAngle} from './angles.mjs';
 export const unit=z.enum(['mm','mil']);
 const n=z.number().finite().min(-1e5).max(1e5),positive=z.number().finite().positive().max(1e5);

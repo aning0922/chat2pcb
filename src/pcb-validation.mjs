@@ -1,3 +1,4 @@
+import {closedByVerifiedBridge} from './route-state.mjs';
 import {checkLayout,toMil} from './layout.mjs';
 import {knownPartialPredecessor} from './known-partial-stage.mjs';
 import {isOwnedFootprintVia} from './footprint-vias.mjs';
@@ -42,6 +43,17 @@ export function criticalPrimitives(c,points,unit){
 // The editor can replace adjacent new collinear strokes with one reversed LINE.
 export function criticalRuns(objects,readbackToleranceMil=0){
  const runs=[];
+ // Preserve branch points when preparing new copper. Combining two strokes
+ // across a third endpoint would turn an explicit T into a mid-track hit.
+ // Readback still accounts for any collinear merges made by the editor.
+ // A through via contributes a branch on every layer. The batch splitter
+ // has already cut the two strokes at that centre, even for vias-first order.
+ const vias=readbackToleranceMil?[]:objects.filter(o=>o.kind==='Via'&&o.viaType===0);
+ const touchesVia=l=>vias.some(v=>v.net===l.net&&Math.hypot(v.x-l.startX,v.y-l.startY)<.0001);
+ const degree=new Map(),key=(o,x,y)=>JSON.stringify([o.net,o.layer,x,y]);
+ if(!readbackToleranceMil)for(const o of objects)if(o.kind==='Line'){
+  for(const k of [key(o,o.startX,o.startY),key(o,o.endX,o.endY)])degree.set(k,(degree.get(k)??0)+1);
+ }
  for(const [i,line] of objects.entries()){
   const prev=runs.at(-1)?.object;
   if(prev?.kind==='Line'&&line.kind==='Line'&&prev.net===line.net&&prev.layer===line.layer&&prev.lineWidth===line.lineWidth&&prev.primitiveLock===line.primitiveLock&&prev.endX===line.startX&&prev.endY===line.startY){
@@ -51,7 +63,7 @@ export function criticalRuns(objects,readbackToleranceMil=0){
     const p=objects[j],px=p.endX-prev.startX,py=p.endY-prev.startY;
     return Math.abs(px*ey-py*ex)<=readbackToleranceMil*length&&px*ex+py*ey>=0&&px*ex+py*ey<=length*length;
    });
-   if(dx*nx+dy*ny>0&&(Math.abs(dx*ny-dy*nx)<=1e-8*Math.hypot(dx,dy)||nearLine)){
+   if(!touchesVia(line)&&!(degree.get(key(line,line.startX,line.startY))>2)&&dx*nx+dy*ny>0&&(Math.abs(dx*ny-dy*nx)<=1e-8*Math.hypot(dx,dy)||nearLine)){
     runs.at(-1).object={...prev,endX:line.endX,endY:line.endY};runs.at(-1).indices.push(i);continue;
    }
   }
@@ -95,13 +107,51 @@ function splitAtNativeContacts(line,candidates,action){
  }
  return pieces.map(p=>p.id);
 }
-function profiledReadback(action,raw,added){
+function observedJoin(action,join,available,written){
+ const log=action.nativeResult.log,index=log.findIndex(o=>o.primitiveId===join.created[0]);
+ const a=log[index],b=log[index+1],actual=available.get(join.actual);
+ if(!a||!b||b.primitiveId!==join.created[1]||available.has(a.primitiveId)||available.has(b.primitiveId)||written.has(join.actual))return null;
+ if(a.kind!=='Line'||b.kind!=='Line'||a.net!==b.net||a.layer!==b.layer||a.lineWidth!==b.lineWidth||!near(a.endX,b.startX)||!near(a.endY,b.startY))return null;
+ const chord={...a,endX:b.endX,endY:b.endY};
+ if(!sameCritical(chord,actual,true))return null;
+ const ax=a.endX-a.startX,ay=a.endY-a.startY,bx=b.endX-b.startX,by=b.endY-b.startY;
+ const dot=ax*bx+ay*by,cross=Math.abs(ax*by-ay*bx),length=Math.hypot(ax+bx,ay+by);
+ const angleDegrees=Math.atan2(cross,dot)*180/Math.PI,offsetMil=cross/length;
+ if(dot<=0||!Number.isFinite(offsetMil)||offsetMil>10||angleDegrees>1)return null;
+ return {created:[a.primitiveId,b.primitiveId],actual:actual.primitiveId,angleDegrees,offsetMil};
+}
+function profiledReadback(action,raw,added,joins=[]){
  if(!Array.isArray(action.pathPlan.objects)||!Array.isArray(action.beforeNative?.objects))return null;
  const submitted=action.pathPlan.objects,log=action.nativeResult?.log??[],original=new Set(action.beforeNative.objects.map(x=>x.primitiveId)),written=new Set(log.map(x=>x?.primitiveId));
  const expected=submitted.length===raw.length?raw:criticalRuns(raw).map(r=>r.object);
  if(!raw.length||action.nativeResult?.status!=='ok'||submitted.length!==expected.length||log.length!==submitted.length||written.size!==log.length||!log.every((x,i)=>x?.primitiveId&&!original.has(x.primitiveId)&&sameCritical(expected[i],submitted[i])&&sameCritical(submitted[i],x)))return null;
  const available=new Map(added.map(x=>[x.primitiveId,x])),groups=[];
  if(available.size!==added.length||added.some(x=>!x.primitiveId||original.has(x.primitiveId)))return null;
+ // At a new T the editor may join two collinear strokes and then split
+ // them back with fresh IDs and reversed ends. Require an exact bijection
+ // to new lines. Never remap a via, a retained ID or a pre-existing object.
+ if(action.batch?.splitSameNet&&!joins.length&&available.size===log.length){
+  const remaining=new Map(available),matches=[];
+  for(const [i,x] of log.entries()){
+   let target=remaining.get(x.primitiveId);
+   if(!target&&x.kind==='Line'&&!available.has(x.primitiveId)){
+    const candidates=[...remaining.values()].filter(o=>!written.has(o.primitiveId)&&sameCritical(submitted[i],o,true));
+    if(candidates.length===1)target=candidates[0];
+   }
+   if(!target||!sameCritical(submitted[i],target,true))break;
+   remaining.delete(target.primitiveId);
+   matches.push({provisional:[x.primitiveId],actual:[target.primitiveId]});
+  }
+  if(!remaining.size)return {validatedCreates:log.length,groups:matches};
+ }
+ const observedJoins=[],claimed=new Set();
+ for(const join of joins){
+  if([...join.created,join.actual].some(id=>claimed.has(id)))return null;
+  const proof=observedJoin(action,join,available,written);if(!proof)return null;
+  observedJoins.push(proof);available.delete(join.actual);
+  for(const id of join.created)available.set(id,log.find(x=>x.primitiveId===id));
+  for(const id of [...join.created,join.actual])claimed.add(id);
+ }
  // Reopened native copper can merge a join within 0.127 µm of the chord. The two outer endpoints remain exact.
  for(const {object,indices} of criticalRuns(submitted,.005)){
   const provisional=indices.map(i=>log[i].primitiveId);
@@ -115,9 +165,14 @@ function profiledReadback(action,raw,added){
   for(const id of actual)available.delete(id);
   groups.push({provisional,actual});
  }
- return available.size?null:{validatedCreates:log.length,groups};
+ if(available.size)return null;
+ if(observedJoins.length){
+  const nativeId=new Map(observedJoins.flatMap(j=>j.created.map(id=>[id,j.actual])));
+  for(const group of groups)group.actual=[...new Set(group.actual.map(id=>nativeId.get(id)??id))];
+ }
+ return {validatedCreates:log.length,groups,...(observedJoins.length?{observedJoins}:{})};
 }
-export function verifyAddedCopper(action,added,unit,batchExpected){
+export function verifyAddedCopper(action,added,unit,batchExpected,observedJoins=[]){
  const issues=[],nets=batchExpected?batchExpected.map(o=>o.net):action.routing?.nets??[action.critical?.net],layers=batchExpected?[...new Set(batchExpected.flatMap(o=>o.kind==='Via'?[1,2]:[o.layer]))]:action.routing?.layers??action.critical?.segments?.map(s=>s.layer)??[action.critical?.layer];
  for(const x of added){
   if(!nets.includes(x.net)||action.routing?.ignoreNets?.includes(x.net))issues.push({code:'PCB_ROUTE_ADDED_NET_OUTSIDE_SCOPE',id:x.primitiveId,net:x.net});
@@ -133,7 +188,7 @@ export function verifyAddedCopper(action,added,unit,batchExpected){
  if(action.critical||action.batch){
   const {critical:c,points}=action,log=action.nativeResult?.log??[],expected=batchExpected??(Array.isArray(points)?criticalPrimitives(c,points,unit):[]);
   if(action.pathPlan){
-   criticalReadback=profiledReadback(action,expected,added);
+   criticalReadback=profiledReadback(action,expected,added,observedJoins);
    if(!criticalReadback)issues.push({code:'PCB_CRITICAL_PATH_COVERAGE_MISMATCH'});
   }else if(!expected.length||added.length!==expected.length||log.length!==expected.length||new Set(log.map(x=>x.primitiveId)).size!==expected.length)issues.push({code:'PCB_CRITICAL_PATH_COVERAGE_MISMATCH'});
   else for(const [i,want]of expected.entries()){
@@ -151,5 +206,5 @@ export function confirmedFailedStageAction(action){
  return !!(action?.state==='failed_preserved'&&action.invalidation&&f?.outcome==='rolled_back_ui_route_not_success'&&f.operationSucceeded===false&&f.designReady===false&&f.closed?.status==='ok'&&f.closed.sessionId===f.targetSessionId&&f.closed.sessionNoLongerAlive===true&&f.closed.editorWindowDestroyed===true&&f.preservation?.persistenceVerified===true&&f.preservation.fullDesignArchiveCompared===true&&f.preservation.rollbackStageComparison?.status==='matched'&&typeof f.preservation.sourceSha256==='string'&&f.targetPath);
 }
 export function unresolvedActions(record){
- return [['schematic',record.actions],['sync',record.pcbSyncActions],['pcb',record.pcbActions],['file',record.fileRouteActions],['file_export',record.fileExports],['repair',record.pcbRepairActions],['context_refresh',record.contextRefreshes]].flatMap(([scope,actions])=>Object.entries(actions??{}).filter(([key,action])=>(action.state!=='completed'||!!action.invalidation)&&!knownPartialPredecessor(record,scope,key,action)&&!(scope==='pcb'&&key.startsWith('route/')&&(confirmedTerminatedAction(action)||confirmedFailedStageAction(action)))).map(([key,action])=>({scope,key,state:action.state??'missing'})));
+ return [['schematic',record.actions],['sync',record.pcbSyncActions],['pcb',record.pcbActions],['file',record.fileRouteActions],['file_export',record.fileExports],['repair',record.pcbRepairActions],['context_refresh',record.contextRefreshes]].flatMap(([scope,actions])=>Object.entries(actions??{}).filter(([key,action])=>(action.state!=='completed'||!!action.invalidation)&&!knownPartialPredecessor(record,scope,key,action)&&!(scope==='pcb'&&(key.startsWith('route/')&&(confirmedTerminatedAction(action)||confirmedFailedStageAction(action))||closedByVerifiedBridge(record,key,action)))).map(([key,action])=>({scope,key,state:action.state??'missing'})));
 }

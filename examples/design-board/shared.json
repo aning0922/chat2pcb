@@ -1,0 +1,43 @@
+{
+  "action": "plan",
+  "brief": {
+    "name": "咖啡机双 I2C 人机接口板",
+    "circuit": {
+      "kind": "busBoard",
+      "mcu": "auto",
+      "flashKB": 8,
+      "inputV": 5,
+      "peerV": 3.3,
+      "loadMA": 28,
+      "ambientC": 40,
+      "i2c": {
+        "kHz": 100,
+        "capPF": 165
+      },
+      "modules": {
+        "sensorAddress": 72,
+        "display": {
+          "bus": "i2c",
+          "address": 60
+        },
+        "uart": true,
+        "key": true,
+        "indicator": false
+      },
+      "sramBytes": 704
+    },
+    "board": {
+      "widthMM": 54,
+      "heightMM": 40,
+      "layers": 2,
+      "ports": {
+        "power": "left",
+        "updi": "bottom",
+        "sensor": "top",
+        "display": "top",
+        "key": "left",
+        "uart": "right"
+      }
+    }
+  }
+}

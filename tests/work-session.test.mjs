@@ -93,3 +93,38 @@ test('explicit headless resume never invokes a legacy visible session',async t=>
  a.invoke=()=>assert.fail('Visible session accessed');
  assert.equal((await ensureTaskContext(a,dir,r,{renderMode:'headless'})).code,'TASK_RENDER_MODE_UNCONFIRMED');
 });
+
+import {replacementReview} from '../src/passive-plan.mjs';
+const change={action:'modify',input:{designator:'C7'},oldSchematic:{supplierId:'before',pins:[
+ {number:'1',x:5,y:75},{number:'2',x:5,y:45}]},model:{part:{supplierId:'after'},value:'100nF',
+ pins:[{number:'2',x:20,y:0},{number:'1',x:-20,y:0}]}};
+test('passive review compares symbol pin span independently of board pitch, pose and input order',()=>{
+ const check=t=>replacementReview({targets:[t]})[0];
+ const advice=check(change);
+ assert.equal(advice.originalPinSpanMm,7.62);assert.equal(advice.candidatePinSpanMm,10.16);
+ assert.equal(advice.reason,'SYMBOL_PIN_SPAN_CHANGED');
+ const t=structuredClone(change);t.oldSchematic.pins[0].y+=10;
+ assert.equal(check(t).pinSpan,'same');assert.equal(check(t).method,'native_device_picker');
+ t.oldSchematic.pins[0].number='2';assert.equal(check(t).pinSpan,'unknown');
+ assert.deepEqual(replacementReview({targets:[{action:'add'}]}),[]);
+});
+test('pending passive import blocks every phase that might switch pages or repeat a native write',async t=>{
+ const {dir,r,a,session}=await setup(t),src=path.join(dir,'source.eprj2'),cp=path.join(dir,'source.json');
+ await writeFile(src,'source');await writeFile(cp,'journal');
+ Object.assign(r,{kind:'schematic_pcb_eco_work_project',requestId:'hold',sessionId:'owned',projectUuid:'project',schematicPageUuid:'page',pcbDocumentUuid:'pcb',
+  baseline:{},source:{path:src,sha256:digest(await readFile(src)),checkpointPath:cp,checkpointSha256:digest(await readFile(cp))},
+  passiveECO:{plan:{targets:[change]},sync:{state:'review_required',result:{nativeResult:true}}}});
+ await persist(dir,r);a.jlc_eda_sessions=async()=>({sessions:[session]});
+ a.jlc_eda_inspect_project=async()=>({status:'ok',project:{uuid:'project'},documents:[{uuid:'pcb',itemType:'PCB'},{uuid:'page',itemType:'Schematic Page'}]});
+ a.invokeLossless=async(sid,code)=>{assert.ok(code.includes('getUrlAnchor'));return a.invoke(sid);};
+ let reads=0;
+ a.jlc_eda_read_document=async p=>{reads++;assert.equal(p.documentUuid,'pcb');return{status:'ok'};};
+ for(const phase of ['sync','prepare_replace','adopt_replace','schematic','complete','preview','finish','verify','read','recover']){
+  const out=await passiveWorkflow.call(a,{sourcePath:src,sourceCheckpointPath:cp,outputDirectory:dir,requestId:'hold',mode:'passives',phase});
+  assert.deepEqual(out.allowedTargets,['C7']);assert.equal(out.target.workPath,r.path);
+  assert.equal(out.replacements[0].to,'after');assert.equal(out.importReplayed,false);assert.equal(out.nativeMutationRequested,false);
+  assert.equal(out.status,['read','recover'].includes(phase)?'unknown':'needs_ui');
+  assert.deepEqual((await load(dir)).passiveECO,r.passiveECO);
+ }
+ assert.equal(reads,2);
+});

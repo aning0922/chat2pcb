@@ -1,0 +1,29 @@
+{
+  "action": "plan",
+  "brief": {
+    "name": "磨豆机 SPI 扩展板",
+    "circuit": {
+      "kind": "busBoard",
+      "mcu": "auto",
+      "flashKB": 2,
+      "inputV": 5,
+      "peerV": 3.3,
+      "loadMA": 22,
+      "ambientC": 40,
+      "spi": {
+        "maxHz": 200000
+      }
+    },
+    "board": {
+      "widthMM": 45,
+      "heightMM": 34,
+      "layers": 2,
+      "ports": {
+        "power": "top",
+        "spi": "left",
+        "io": "bottom",
+        "updi": "right"
+      }
+    }
+  }
+}

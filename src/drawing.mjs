@@ -1,6 +1,6 @@
 import {randomUUID} from 'node:crypto';
 import{parseNativeSource}from'./native-records.mjs';
-import { z } from 'zod';
+import { z } from 'zod/v3';
 import { unzipSync,strFromU8 } from 'fflate';
 import { digest, compareAssignments, MAX_SCHEMATIC_PAGES, MAX_BOARD_COMPONENTS } from './facts.mjs';
 const id=z.string().regex(/^[a-zA-Z0-9_-]{1,128}$/);
@@ -12,12 +12,13 @@ const endpoint=z.object({ref:id,pin:label,stubLength:z.number().min(10).max(80).
 export const componentSchema=z.object({ref:id,designator:label,deviceUuid:id,libraryUuid:id,subPartName:label.optional(),pose,
   properties:z.record(z.string().max(400)).default({}),supplierId:label,manufacturerPart:label,footprintUuid:id}).strict();
 const circuitWithLimit=(maxComponents,combined=false)=>z.object({components:z.array(componentSchema).min(1).max(maxComponents),
-  nets:z.array(z.object({name:label,junction:junction.optional(),endpoints:z.array(combined?endpoint.extend({stubLength:z.number().min(1).max(80).default(25)}):endpoint).min(1).max(combined?MAX_BOARD_COMPONENTS:100)}).strict()).min(1).max(combined?256:100),
+  nets:z.array(z.object({name:label,junction:junction.optional(),busY:z.number().finite().min(-5000).max(5000).optional(),endpoints:z.array(combined?endpoint.extend({stubLength:z.number().min(1).max(80).default(25)}):endpoint).min(1).max(combined?MAX_BOARD_COMPONENTS:100)}).strict()).min(1).max(combined?256:100),
   openPins:z.array(pendingPin).min(1).max(500).optional(),
   nc:z.array(endpoint).default([]),notes:z.array(z.object({x:z.number().finite(),y:z.number().finite(),text:z.string().min(1).max(1000)}).strict()).max(combined?MAX_SCHEMATIC_PAGES*10:10).default([])
 }).strict().superRefine((v,c)=>{
   for(const key of ['ref','designator'])if(new Set(v.components.map(x=>x[key])).size!==v.components.length)c.addIssue({code:'custom',message:'Duplicate '+key});
   if(new Set(v.nets.map(x=>x.name)).size!==v.nets.length)c.addIssue({code:'custom',message:'Duplicate net name'});
+  if(v.nets.some(n=>n.junction&&n.busY!=null))c.addIssue({code:'custom',message:'Choose a junction or horizontal trunk.'});
   const refs=new Set(v.components.map(x=>x.ref)),used=new Set();
   for(const e of [...v.nets.flatMap(n=>n.endpoints),...v.nc,...(v.openPins??[])]){const k=e.ref+'.'+e.pin;
     if(!refs.has(e.ref)||used.has(k))c.addIssue({code:'custom',message:'Unknown ref or duplicate endpoint '+k});used.add(k);}

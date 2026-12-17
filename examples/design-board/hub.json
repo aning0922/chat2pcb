@@ -1,0 +1,34 @@
+{
+  "action": "plan",
+  "brief": {
+    "name": "烘豆机双总线采集板",
+    "circuit": {
+      "kind": "busBoard",
+      "mcu": "auto",
+      "flashKB": 4,
+      "inputV": 3.3,
+      "peerV": 3.3,
+      "loadMA": 46,
+      "ambientC": 40,
+      "i2c": {
+        "kHz": 400,
+        "capPF": 110
+      },
+      "spi": {
+        "maxHz": 800000
+      }
+    },
+    "board": {
+      "widthMM": 56,
+      "heightMM": 42,
+      "layers": 2,
+      "ports": {
+        "power": "left",
+        "uart": "right",
+        "spi": "bottom",
+        "i2c": "top",
+        "updi": "top"
+      }
+    }
+  }
+}

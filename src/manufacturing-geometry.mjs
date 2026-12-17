@@ -2,7 +2,38 @@ import{boundPasteWindows}from'./manufacturing-stencil.mjs';
 import {nativeModelRecords} from './file-model-evidence.mjs';
 const mm=x=>x*.0254,rad=x=>x*Math.PI/180;
 export const distanceSegment=(p,a,b)=>{const dx=b.x-a.x,dy=b.y-a.y,l=dx*dx+dy*dy,t=l?Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/l)):0;return Math.hypot(p.x-a.x-t*dx,p.y-a.y-t*dy);};
+const tau=2*Math.PI;
+const travel=(angle,start,dir)=>((angle-start)*dir%tau+tau)%tau;
+function arcStroke(a,b,c,mode,tool,epsilon,quadrant){
+ if(!['cw','ccw'].includes(mode)||quadrant!=='m'||tool?.shape!=='circle'||tool.hole?.length||
+   !(tool.params[0]>0)||!(epsilon>0)||epsilon>.0001)throw Error('CAM_STROKE_UNSUPPORTED');
+ let x=a.x+(c.coord.i??0),y=a.y+(c.coord.j??0),radius=Math.hypot(a.x-x,a.y-y);
+ const chord=Math.hypot(b.x-a.x,b.y-a.y),delta=Math.abs(radius-Math.hypot(b.x-x,b.y-y));
+ if(!(radius>epsilon)||!Number.isFinite(radius+delta)||!chord)throw Error('CAM_STROKE_ARC_INVALID');
+ let rounding;
+ if(delta>epsilon){
+  // The parser sets epsilon to 1.5 format units. Independently rounded
+  // X/Y and I/J can move the centre slightly off the perpendicular bisector.
+  // Keep both endpoints fixed. Accept only a sub-grid centre correction.
+  const ux=(b.x-a.x)/chord,uy=(b.y-a.y)/chord;
+  const shift=((a.x+b.x)/2-x)*ux+((a.y+b.y)/2-y)*uy;
+  const grid=epsilon/1.5;
+  if(!(Math.abs(shift)<grid)||chord<=2*grid)throw Error('CAM_STROKE_ARC_INVALID');
+  x+=shift*ux;y+=shift*uy;radius=Math.hypot(a.x-x,a.y-y);
+  if(!(radius>epsilon)||Math.abs(radius-Math.hypot(b.x-x,b.y-y))>grid*1e-6)throw Error('CAM_STROKE_ARC_INVALID');
+  rounding={grid,delta,centerAdjustment:Math.abs(shift)};
+ }
+ const start=Math.atan2(a.y-y,a.x-x),end=Math.atan2(b.y-y,b.x-x),dir=mode==='ccw'?1:-1;
+ const sweep=travel(end,start,dir);
+ if(!(sweep>0))throw Error('CAM_STROKE_ARC_INVALID');
+ return {kind:'arc',line:c.line,a,b,x,y,radius,start,dir,sweep,r:tool.params[0]/2,...(rounding?{rounding}:{})};
+}
 export function signedDistance(s,p){
+ if(s.kind==='arc'){
+  const angle=Math.atan2(p.y-s.y,p.x-s.x);
+  const d=travel(angle,s.start,s.dir)<=s.sweep?Math.abs(Math.hypot(p.x-s.x,p.y-s.y)-s.radius):Infinity;
+  return Math.min(d,Math.hypot(p.x-s.a.x,p.y-s.a.y),Math.hypot(p.x-s.b.x,p.y-s.b.y))-s.r;
+ }
  if(s.kind==='circle')return Math.hypot(p.x-s.x,p.y-s.y)-s.r;
  if(s.kind==='rect'){const dx=Math.abs(p.x-s.x)-s.w/2,dy=Math.abs(p.y-s.y)-s.h/2;return Math.hypot(Math.max(dx,0),Math.max(dy,0))+Math.min(Math.max(dx,dy),0);}
  if(s.kind==='capsule')return distanceSegment(p,s.a,s.b)-s.r;
@@ -26,12 +57,12 @@ function flashShape(tool,macros,p){
  if(JSON.stringify(shapes).includes('null'))throw Error('CAM_MACRO_NONFINITE');return {kind:'union',shapes};
 }
 export function camGeometry(parsed){
- const tools=new Map(),macros=new Map(),shapes=[],unsupported=[];let tool,region=false,points=[],pos={x:0,y:0},mode='i';
+ const tools=new Map(),macros=new Map(),shapes=[],unsupported=[];let tool,region=false,points=[],pos={x:0,y:0},mode='i',quadrant,epsilon;
  for(const c of parsed.commands){try{
   if(c.type==='tool')tools.set(c.code,c.tool);if(c.type==='macro')macros.set(c.name,c);
   if(c.type==='level'&&(c.level!=='polarity'||c.value!=='D'))throw Error('CAM_CLEAR_OR_REPEAT_UNSUPPORTED');
-  if(c.type==='set'){if(c.prop==='tool')tool=tools.get(c.value);if(c.prop==='mode')mode=c.value;if(c.prop==='nota'&&c.value!=='A')throw Error('CAM_INCREMENTAL_UNSUPPORTED');if(c.prop==='region'){if(region&&!c.value&&points.length){shapes.push({kind:'polygon',points});points=[];}region=c.value;}}
-  if(c.type==='op'){const next={x:c.coord.x??pos.x,y:c.coord.y??pos.y};if(c.op==='flash')shapes.push({...flashShape(tool,macros,next),line:c.line,anchor:next,tool});else if(region){if(c.op==='move'){if(points.length)throw Error('CAM_REGION_MULTICONTOUR_UNSUPPORTED');points=[next];}else if(c.op==='int'&&mode==='i')points.push(next);else throw Error('CAM_REGION_ARC_UNSUPPORTED');}else if(c.op==='int'){if(mode!=='i'||tool?.shape!=='circle')throw Error('CAM_STROKE_UNSUPPORTED');shapes.push({kind:'capsule',a:pos,b:next,r:tool.params[0]/2,line:c.line});}pos=next;}
+  if(c.type==='set'){if(c.prop==='epsilon')epsilon=c.value;if(c.prop==='arc')quadrant=c.value;if(c.prop==='tool')tool=tools.get(c.value);if(c.prop==='mode')mode=c.value;if(c.prop==='nota'&&c.value!=='A')throw Error('CAM_INCREMENTAL_UNSUPPORTED');if(c.prop==='region'){if(region&&!c.value&&points.length){shapes.push({kind:'polygon',points});points=[];}region=c.value;}}
+  if(c.type==='op'){const next={x:c.coord.x??pos.x,y:c.coord.y??pos.y};if(c.op==='flash')shapes.push({...flashShape(tool,macros,next),line:c.line,anchor:next,tool});else if(region){if(c.op==='move'){if(points.length)throw Error('CAM_REGION_MULTICONTOUR_UNSUPPORTED');points=[next];}else if(c.op==='int'&&mode==='i')points.push(next);else throw Error('CAM_REGION_ARC_UNSUPPORTED');}else if(c.op==='int'){if(mode!=='i')shapes.push(arcStroke(pos,next,c,mode,tool,epsilon,quadrant));else{if(tool?.shape!=='circle'||tool.hole?.length)throw Error('CAM_STROKE_UNSUPPORTED');shapes.push({kind:'capsule',a:pos,b:next,r:tool.params[0]/2,line:c.line});}}pos=next;}
  }catch(e){unsupported.push({line:c.line,code:e.message});}}
  if(region)unsupported.push({code:'CAM_REGION_UNCLOSED'});
  return {shapes,unsupported,complete:!unsupported.length};

@@ -1,4 +1,4 @@
-import {z} from 'zod';
+import {z} from 'zod/v3';
 import {parseBoardPath,pointInBoardPath,segmentsIntersect} from './board-geometry.mjs';
 import {distanceSegment} from './manufacturing-geometry.mjs';
 import {samePolygon} from './stencil-geometry.mjs';
@@ -50,6 +50,12 @@ export function matchesFillRecord(row,fill){
  if(!Array.isArray(records)||records.some(r=>Object.keys(r).length!==4))return false;
  return sameStoredFills(fill.pourFills,records.map(r=>({id:r.id,fill:r.fill,lineWidth:r.strokeWidth,path:r.path})));
 }
+// The editor may store its first, unranked plane as zero on both sides.
+// This case cannot change the relative order of any copper on the layer.
+export function matchesPlaneOrder(order,priority,count){
+ return Number.isInteger(priority)&&Number.isInteger(order)&&Number.isInteger(count)&&count>=1&&
+   priority>=0&&priority<=count&&(order===count-priority||(count===1&&order===0&&priority===0));
+}
 function diffPlaneArchives(before,after,pcb,plane,creating,fills=[],rebuilt=[]){
  const old=nativeModelRecords(before.pcbData),now=nativeModelRecords(after.pcbData),changes=[];
  if(!same(before.schematic,after.schematic)||!same(before.schematicPages??null,after.schematicPages??null)||!same([...old.keys()].sort(),[...now.keys()].sort()))changes.push({code:'PLANE_DOCUMENT_SET_CHANGED'});
@@ -65,7 +71,7 @@ function diffPlaneArchives(before,after,pcb,plane,creating,fills=[],rebuilt=[]){
    if(fills.some(f=>matchesFillRecord(row,f))){filled++;known.delete(k);continue;}
    if(first){known.delete(k);if(!same(first,row)&&!rebuilt.some(pair=>matchesFillRecord(first,pair.before)&&matchesFillRecord(row,pair.after)))changes.push({code:'PLANE_PRIOR_RECORD_CHANGED',type:row.type,id:row.id});continue;}
    const body=row.body;
-   if(creating&&row.type==='POUR'&&row.id===plane.primitiveId&&body.netName===plane.net&&body.layerId===plane.layer&&body.locked===true&&body.name===plane.pourName&&body.pourType?.pourType==='SOLID'&&body.keepIsland===false&&body.order===layerCount-plane.pourPriority&&Math.abs(body.width-plane.lineWidth)<.0001&&body.path?.length===1&&samePath(body.path[0],plane.complexPolygon))accepted++;
+   if(creating&&row.type==='POUR'&&row.id===plane.primitiveId&&body.netName===plane.net&&body.layerId===plane.layer&&body.locked===true&&body.name===plane.pourName&&body.pourType?.pourType==='SOLID'&&body.keepIsland===false&&matchesPlaneOrder(body.order,plane.pourPriority,layerCount)&&Math.abs(body.width-plane.lineWidth)<.0001&&body.path?.length===1&&samePath(body.path[0],plane.complexPolygon))accepted++;
    else changes.push({code:'PLANE_UNEXPECTED_RECORD',type:row.type,id:row.id,body});
   }
   if(known.size||accepted!==(creating?1:0)||filled!==fills.length)changes.push({code:'PLANE_RECORD_COVERAGE',missing:[...known.keys()],accepted,filled});
@@ -137,17 +143,51 @@ export async function routePlane(adapter,p,{r,dir},{readDoc,rawRead,routingScrip
  }
  a.lastReadback=result;await persist(dir,r);return result;
 }
-export function sameFilledGeometry(a,b){
- const content=x=>x.pourFills.map(({fill,lineWidth,path})=>fingerprint([fill,lineWidth,path])).sort();
- return a.layer===b.layer&&a.pourPrimitiveId===b.pourPrimitiveId&&same(content(a),content(b));
+// POURED coordinates are in units of 10 mil. Bound the whole rebuilt arc, including its interior.
+function sameRebuiltPath(a,b){
+ if(same(a,b))return true;
+ if(!Array.isArray(a)||!Array.isArray(b)||a.length!==b.length)return false;
+ if(Array.isArray(a[0]))return a.every((ring,i)=>sameRebuiltPath(ring,b[i]));
+ const tolerance=surfaceTolerance/100,finite=([x,y])=>Number.isFinite(x)&&Number.isFinite(y);
+ const distance=(x,y)=>Math.hypot(x[0]-y[0],x[1]-y[1]);
+ const centre=(p,q,t)=>{const k=.5/Math.tan(t/2);return [(p[0]+q[0])/2-(q[1]-p[1])*k,(p[1]+q[1])/2+(q[0]-p[0])*k];};
+ let u=a.slice(0,2),v=b.slice(0,2),command;
+ if(!finite(u)||!finite(v)||distance(u,v)>tolerance)return false;
+ for(let i=2;i<a.length;){
+  if(typeof a[i]==='string'){command=a[i];if(command!==b[i++]||!['ARC','L'].includes(command))return false;}
+  if(!command)return false;
+  const arc=command==='ARC',sa=arc?a[i]*Math.PI/180:0,sb=arc?b[i]*Math.PI/180:0;
+  if(arc)i++;
+  const x=a.slice(i,i+2),y=b.slice(i,i+2);i+=2;
+  if(!finite(x)||!finite(y)||distance(x,y)>tolerance)return false;
+  if(arc){
+   if(!Number.isFinite(sa)||!Number.isFinite(sb)||!sa||!sb||Math.sign(sa)!==Math.sign(sb)||Math.max(Math.abs(sa),Math.abs(sb))>=2*Math.PI)return false;
+   const ca=centre(u,x,sa),cb=centre(v,y,sb);
+   // At fraction t the displacement is bounded by centre translation, start-vector motion and angular travel.
+   if(2*distance(ca,cb)+distance(u,v)+distance(v,cb)*Math.abs(sa-sb)>tolerance)return false;
+  }
+  u=x;v=y;
+ }
+ return true;
 }
+export function sameFilledGeometry(a,b){
+ if(a.layer!==b.layer||a.pourPrimitiveId!==b.pourPrimitiveId||a.pourFills.length!==b.pourFills.length)return false;
+ const unmatched=[...b.pourFills];
+ for(const area of a.pourFills){
+  const i=unmatched.findIndex(f=>f.fill===area.fill&&f.lineWidth===area.lineWidth&&sameRebuiltPath(area.path,f.path));
+  if(i<0)return false;
+  unmatched.splice(i,1);
+ }
+ return true;
+}
+
 export function sameStoredFills(expected,actual){
  const pathEqual=(a,b)=>Array.isArray(a)?Array.isArray(b)&&a.length===b.length&&a.every((x,i)=>pathEqual(x,b[i])):typeof a==='number'?typeof b==='number'&&Math.abs(a-b)<=1e-10:a===b;
  return Array.isArray(expected)&&Array.isArray(actual)&&expected.length===actual.length&&expected.every((a,i)=>{
   const b=actual[i];return a.id===b.id&&a.fill===b.fill&&a.lineWidth===b.lineWidth&&pathEqual(a.path,b.path);
  });
 }
-function matchesPlane(o,p){
+export function matchesPlane(o,p){
  return o.net===p.net&&o.layer===p.layer&&o.pourName.toUpperCase()===p.name.toUpperCase()&&o.primitiveLock===true&&o.pourFillMethod==='solid'&&o.preserveSilos===false&&o.lineWidth>0&&o.lineWidth<=p.width+.0001&&samePath(p.source,o.complexPolygon);
 }
 function samePath(a,b){

@@ -1,0 +1,26 @@
+{
+  "action": "plan",
+  "brief": {
+    "name": "外接 NTC 采集板",
+    "circuit": {
+      "kind": "ntc",
+      "referenceV": 3.3,
+      "r25Ohm": 10000,
+      "betaK": 3950,
+      "rangeC": [
+        0,
+        85
+      ],
+      "maxProbeMW": 0.5,
+      "capNF": 100,
+      "loadOhmMin": 1000000
+    },
+    "board": {
+      "widthMM": 32,
+      "heightMM": 22,
+      "input": "left",
+      "output": "right",
+      "probe": "top"
+    }
+  }
+}

@@ -148,3 +148,48 @@ test('unknown candidate observations never replay autoLayout and changed request
   assert.equal((await controlledLayout(a,{...p,strategy:'adjust'},ctx)).code,'REQUEST_CONFLICT');assert.equal(engines,0);
  }finally{await rm(dir,{recursive:true,force:true});}
 });
+
+test('retargeted via positions use native centerX and centerY and preserve all other record fields',()=>{
+ const f=fixture();
+ const via={type:'VIA',id:'recorded-via',body:{netName:'V',centerX:20,centerY:30,viaType:'NORMAL',viaDiameter:20,holeDiameter:12,locked:true}};
+ const line={type:'LINE',id:'recorded-line',body:{netName:'V',layerId:2,startX:10,startY:10,endX:20,endY:30,width:8,locked:true}};
+ const original=structuredClone(f.rows);original.splice(4,0,via,line);
+ const rows=structuredClone(original);
+ const newVia=rows[4].body,newLine=rows[5].body;
+ newVia.centerX=25;newVia.centerY=35;newLine.endX=25;newLine.endY=35;
+ const oldVia={kind:'Via',primitiveId:via.id,x:20,y:30};
+ const oldLine={kind:'Line',primitiveId:line.id,startX:10,startY:10,endX:20,endY:30};
+ const moved=[{before:oldVia,after:{...oldVia,x:25,y:35}},{before:oldLine,after:{...oldLine,endX:25,endY:35}}];
+ const run=()=>compareRouteArchives({schematic:{},pcbData:pack(original)},{schematic:{},pcbData:pack(rows)},{documentUuid:'pcb',added:[],moved});
+ assert.equal(run().status,'matched');
+ newVia.holeDiameter=14;assert.equal(run().status,'mismatch');newVia.holeDiameter=12;
+ newVia.centerX=28;assert.equal(run().status,'mismatch');newVia.centerX=25;
+ newLine.width=7;assert.equal(run().status,'mismatch');
+});
+
+test('a recorded copper copy binds an accepted batch, snapshot bytes and immutable journal before opening',async()=>{
+ const {selectRecordedCopperStage}=await import('../src/saved-stage.mjs');
+ const intent={actionRequestId:'known',sourceFileSha256:'file',sourceJournalSha256:'journal',snapshotPath:'/scratch/board.eprj2'};
+ const origin={intent,sourcePath:intent.snapshotPath,sourceSha256:'file',sourceJournalSha256:'journal'};
+ const rules={name:'rules',config:{}},rec={kind:'task_work_project',openPathConfirmed:true,projectUuid:'p',sessionId:'src',schematicPageUuid:'page',pcbRuleBaseline:rules,pcbActions:{}};
+ rec.pcbActions['route/known']={state:'completed',batch:{paths:[]},afterNative:{objects:[{}],ruleConfiguration:rules},after:{components:[{}]},afterArchives:{pcbData:'raw',pcb:{sha256:'pcb'},schematic:{sha256:'sch'},schematicPages:{page:{sha256:'sch'}}},result:{status:'ok',addedComparison:{status:'matched'},fullPreservation:{status:'matched'},layout:{status:'matched'}}};
+ assert.equal(selectRecordedCopperStage(rec,origin).kind,'recorded_routed_copy');
+ assert.throws(()=>selectRecordedCopperStage(rec,{...origin,sourceSha256:'other'}),/UNVERIFIED/);
+ rec.pcbActions['route/known'].state='unknown';assert.throws(()=>selectRecordedCopperStage(rec,origin),/UNVERIFIED/);
+});
+
+import {existingLayoutAdvice} from '../src/layout-candidate.mjs';
+test('manual planning suggests adjustment only on the recorded outline with no copper',()=>{
+ const plan={board:{x:0,y:80,width:80,height:80,layers:2,cornerRadius:5,outlineWidth:.25}};
+ const outline={kind:'Polyline',layer:11,primitiveId:'frame',polygon:['R',0,80,80,80,0,5],lineWidth:.25,primitiveLock:true,net:''};
+ const record={plan,outline:[outline]},native={status:'ok',layers:2,objects:[outline]};
+ assert.equal(existingLayoutAdvice(null,native,plan),null);
+ const hint=existingLayoutAdvice(record,native,plan);
+ assert.equal(hint.suggestedStrategy,'adjust');
+ assert.equal(hint.mutationRequested,false);
+ assert.equal(hint.status,'unsupported');
+ for(const changed of [{status:'unknown'}, {...native,layers:4}, {...native,objects:[{...outline,primitiveId:'other'}]},
+   {...native,objects:[outline,{kind:'Line',layer:1,net:'IN'}]}])
+  assert(!existingLayoutAdvice(record,changed,plan).suggestedStrategy);
+ assert(!existingLayoutAdvice(record,native,{board:{...plan.board,width:81}}).suggestedStrategy);
+});

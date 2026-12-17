@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="zh-Hans"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'">
+<title>新建低压小板 · DIY 小板助手</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#16353c;background:#f1f5f4;font:16px/1.6 -apple-system,"PingFang SC",sans-serif}main,header div{max-width:1060px;margin:auto;padding:24px}
+header{background:#093941;color:white}header p{color:#d0f1ec}h1,h2,p{margin:6px 0 12px}h1{font-size:clamp(25px,4vw,36px)}h2{font-size:20px}
+section{padding:23px;border-radius:15px;border:1px solid #d9e6e5;background:white;margin-bottom:16px;min-width:0}
+.grid,.fields{display:grid;gap:16px;grid-template-columns:repeat(2,minmax(0,1fr))}.grid{grid-template-columns:minmax(0,1.55fr) minmax(0,1fr)}
+label{display:block;font-weight:550}label,small{font-size:14px}input,select,button{border:1px solid #b7cdcb;border-radius:8px;padding:11px;width:100%;background:white;color:inherit;font:inherit;margin:5px 0}input[type=checkbox]{accent-color:#007e6b;width:auto}
+button{background:#006e61;color:white;cursor:pointer;border:none;font-weight:650}button:hover{background:#0c534c}button[disabled]{background:#677978;cursor:default}
+pre,code{font:13px/1.6 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}pre{padding:18px;background:#f2f7f7;border-radius:8px}
+aside section{position:sticky;top:16px}#error{color:#9f3417}#ports,small{color:#286863}#ports{padding:12px;background:#f1f8f7;border-radius:8px}
+@media(max-width:780px){.grid{display:block}main,header div{padding:16px}section{padding:16px}}@media(max-width:460px){.fields{grid-template-columns:minmax(0,1fr)}}
+[hidden]{display:none!important}
+.sides{display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:8px;padding:14px;border-radius:10px;background:#0e4647;color:white;text-align:center;font-size:13px;align-items:center;margin:8px 0}
+.sides span{color:#fff2c5;white-space:pre-line}.sides b{padding:10px 0;background:#14343c;color:#a4e7d8;border:1px solid #78baac;border-radius:7px;font-size:13px}
+.sides #top,.sides #bottom{grid-column:1/-1}.sides #left{text-align:left}.sides #right{text-align:right}
+.toggles{display:flex;flex-wrap:wrap;gap:7px;margin:6px 0 11px}.toggles label{padding:6px 10px;border-radius:7px;background:#eef3f4;cursor:pointer}.toggles label:has(:checked){background:#d9f4ed;color:#005e50}.toggles input{accent-color:#006e61;vertical-align:middle}#modules p{font-weight:650;margin:10px 0;font-size:14px}.sides{overflow-wrap:anywhere}
+</style></head><body>
+<header><div><small style="color:#ade1d9">DIY 小板助手　/　双层板</small><h1>从功能需求开始</h1>
+<p>填写工况，导出本地需求文件。这里不会连接编辑器或上传数据。</p><a href="review.html" style="color:#ade1d9">已有设计，去做独立复核 →</a></div></header>
+<main><form id="form" class="grid"><div>
+<section><h2>1　选功能</h2>
+<label>电路<select id="kind"><option value="busBoard">主控 · 传感器与 SPI 外设</option><option value="coffeeAux">主控 · 测温与状态灯</option><option value="lowpass">低通滤波</option><option value="divider">ADC 分压</option><option value="ntc">外接 NTC 测温</option></select></label>
+<label id="busLabel">预填工况与接口组合<select id="bus"><option value="panel">自由组合 · 传感器、显示和控制</option><option value="riscv">RISC-V · 烘豆机采集显示</option><option value="shared">自由组合 · 咖啡机共用 I²C</option><option value="status">自由组合 · 磨豆机 SPI 显示</option><option value="sensor">咖啡机 · I²C 与串口</option><option value="hub">烘豆机 · I²C、SPI 与串口</option><option value="spi">磨豆机 · SPI 与事件输入</option></select></label>
+<div id="modules" hidden><p>已选功能</p><div class="toggles">
+<label><input type="checkbox" id="hasSensor"> I²C 传感器</label>
+<label><input type="checkbox" id="hasDisplay"> 显示模块</label>
+<label><input type="checkbox" id="hasKey"> 按键</label>
+<label><input type="checkbox" id="hasUart"> 串口</label>
+<label><input type="checkbox" id="hasIndicator"> 状态灯驱动</label>
+</div><small>传感器、屏幕、按键和灯接排针。板上提供按键上拉与小电流 LED 驱动。不接市电、电机、加热器或线圈。</small></div>
+<label id="presetLabel">预填工况<select id="preset"><option value="coffee">咖啡机测温</option><option value="intake">烘豆机进风测温</option></select></label>
+<p id="explain"></p><label>设计名称<input required id="title" maxlength="60"></label>
+</section><section><h2>2　工作条件</h2><div class="fields" id="params"></div>
+<small>预填的是示例值，请按实际电路修改。阻容候选有限，目标不兼容时会给出原因。</small></section>
+<section><h2>3　板框和接口</h2><div class="fields" id="board"></div>
+<label id="pointsLabel"><input type="checkbox" id="points"> 增加输入、输出和地三个测试点</label>
+<section id="map" hidden style="padding:0;border:none;margin:0">
+<div class="sides" aria-label="各板边的接口示意"><span id="top"></span><span id="left"></span><b id="center">ATtiny402 · 5 V</b><span id="right"></span><span id="bottom"></span></div>
+<small id="portHint">只指定板边，每边最多两个接口。实际位置和朝向由试布决定。J4 的 1 脚接外部指示灯正极、2 脚接负极。UPDI 的 VDD 只作电压参考。</small></section>
+<p id="ports"></p><small id="generalNote">排针 1 脚是输入、参考电源或信号，2 脚接地。接口位于不同板边，仍需确认插接空间。</small></section>
+</div><aside><section><h2>4　保存需求</h2>
+<label>希望做到哪一步<select id="action"><option value="plan">先离线试算</option><option value="source">原理图与同步 PCB</option><option value="run">完整设计与制造复验</option><option id="twice" value="optimize">完整设计并按实铜调位复验</option></select></label>
+<small id="twiceHint" hidden>会生成两个独立副本。看反馈目录中的 comparison.html 和 quality.html。目标回路和整板都改善时才推荐新版，否则保留原版。</small>
+<div id="paths" hidden><label>已关闭的空白 .eprj2 绝对路径<input id="template" placeholder="/…/blank.eprj2"></label>
+<label>新输出目录绝对路径（换方案后重填）<input id="out" placeholder="/…/board-01"></label>
+<small>需要已连接的嘉立创专业版。只使用隐藏副本，父目录须已存在。路径仅写入本机需求文件。</small></div>
+<p id="engine" hidden>完整设计需 Apple 芯片 Mac、已配置的 easyeda-agent 1.26.1 和离线 Python 依赖。先看解压目录中的 QUICKSTART.md。成功后打开输出目录中的 result.html。外设板另有 quality.html，可核对回路、过孔、参考地和接口间距。</p>
+<p role="status" id="error"></p><button id="save">保存 board.json</button>
+<p>将文件放到工具的解压目录，在该目录运行</p><pre>./jlc-eda design-board board.json</pre>
+<details><summary>查看需求文件内容</summary><pre id="json"></pre></details>
+<p>只适用于低压信号小板。实物功能、ADC 采样条件和装配需另行确认。</p>
+</section></aside></form></main>
+<script>
+const $=id=>document.getElementById(id);
+const examples={
+ "divider": {
+  "name": "5V 传感器 ADC 分压板",
+  "circuit": {
+   "kind": "divider",
+   "maxInputV": 5.25,
+   "maxOutputV": 3.3,
+   "targetRatio": 0.6,
+   "sourceOhmMax": 100,
+   "loadOhmMin": 1000000,
+   "capNF": 10
+  },
+  "board": {
+   "widthMM": 26,
+   "heightMM": 16
+  }
+ },
+ "lowpass": {
+  "name": "低速信号低通板",
+  "circuit": {
+   "kind": "lowpass",
+   "targetHz": 1600,
+   "maxInputV": 3.3,
+   "sourceOhmMax": 50,
+   "loadOhmMin": 1000000,
+   "minGain": 0.98,
+   "maxErrorPct": 20
+  },
+  "board": {
+   "widthMM": 28,
+   "heightMM": 18
+  },
+  "testPoints": true
+ },
+ "ntc": {
+  "name": "外接 NTC 采集板",
+  "circuit": {
+   "kind": "ntc",
+   "referenceV": 3.3,
+   "r25Ohm": 10000,
+   "betaK": 3950,
+   "rangeC": [
+    0,
+    85
+   ],
+   "maxProbeMW": 0.5,
+   "capNF": 100,
+   "loadOhmMin": 1000000
+  },
+  "board": {
+   "widthMM": 32,
+   "heightMM": 22,
+   "input": "left",
+   "output": "right",
+   "probe": "top"
+  }
+ }
+};
+const presets={coffee:{"name":"咖啡机测温与状态灯辅助板","circuit":{"kind":"coffeeAux","supplyV":5,"tolerancePct":5,"r25Ohm":10000,"betaK":3950,"rangeC":[15,100],"maxProbeMW":0.8,"settleMs":12,"baud":9600,"peerV":5,"ledShortLimitMA":5.5,"load":"indicator","key":"dryContact"},"board":{"widthMM":48,"heightMM":36,"layers":2,"ports":{"power":"left","uart":"bottom","probe":"top","indicator":"bottom","key":"right","updi":"top"}}},intake:{"name":"烘豆机进风测温与状态灯辅助板","circuit":{"kind":"coffeeAux","supplyV":5,"tolerancePct":5,"r25Ohm":10000,"betaK":3950,"rangeC":[0,65],"maxProbeMW":0.4,"settleMs":4,"baud":38400,"peerV":5,"ledShortLimitMA":1,"load":"indicator","key":"dryContact"},"board":{"widthMM":52,"heightMM":39,"layers":2,"ports":{"power":"bottom","uart":"left","probe":"top","indicator":"right","key":"right","updi":"top"}}}};
+const auxHint=$('portHint').textContent;
+const busExamples={"riscv":{"name":"烘豆机采集显示板 RISC-V","circuit":{"kind":"busBoard","mcu":"CH32V003F4P6","flashKB":12,"inputV":3.3,"peerV":3.3,"loadMA":36,"ambientC":40,"i2c":{"kHz":100,"capPF":110},"spi":{"maxHz":800000},"modules":{"sensorAddress":72,"display":{"bus":"spi"},"key":true,"uart":true,"indicator":false},"sramBytes":1536},"board":{"widthMM":56,"heightMM":42,"layers":2,"ports":{"power":"bottom","swio":"top","sensor":"right","display":"top","key":"left","uart":"bottom"}}},"shared":{"name":"咖啡机双 I2C 人机接口板","circuit":{"kind":"busBoard","mcu":"auto","flashKB":8,"inputV":5,"peerV":3.3,"loadMA":28,"ambientC":40,"i2c":{"kHz":100,"capPF":165},"modules":{"sensorAddress":72,"display":{"bus":"i2c","address":60},"uart":true,"key":true,"indicator":false},"sramBytes":704},"board":{"widthMM":54,"heightMM":40,"layers":2,"ports":{"power":"left","updi":"bottom","sensor":"top","display":"top","key":"left","uart":"right"}}},"status":{"name":"磨豆机状态显示板","circuit":{"kind":"busBoard","mcu":"auto","flashKB":6,"inputV":3.3,"peerV":3.3,"loadMA":34,"ambientC":40,"spi":{"maxHz":330000},"modules":{"display":{"bus":"spi"},"key":true,"uart":false,"indicator":true},"sramBytes":320},"board":{"widthMM":52,"heightMM":39,"layers":2,"ports":{"power":"top","updi":"right","display":"left","key":"bottom","indicator":"bottom"}}},"panel":{"name":"烘豆机采集与显示辅助板","circuit":{"kind":"busBoard","mcu":"auto","flashKB":4,"inputV":3.3,"peerV":3.3,"loadMA":44,"ambientC":40,"i2c":{"kHz":400,"capPF":110},"spi":{"maxHz":800000},"modules":{"sensorAddress":72,"display":{"bus":"spi"},"key":true,"uart":true,"indicator":true}},"board":{"widthMM":60,"heightMM":46,"layers":2,"ports":{"power":"left","uart":"right","sensor":"top","display":"bottom","updi":"top","key":"right","indicator":"bottom"}}},"sensor":{"name":"咖啡机数字传感器接口板","circuit":{"kind":"busBoard","mcu":"auto","flashKB":4,"inputV":5,"peerV":3.3,"loadMA":32,"ambientC":40,"i2c":{"kHz":100,"capPF":120}},"board":{"widthMM":48,"heightMM":36,"layers":2,"ports":{"power":"left","uart":"bottom","io":"right","i2c":"top","updi":"bottom"}}},"hub":{"name":"烘豆机双总线采集板","circuit":{"kind":"busBoard","mcu":"auto","flashKB":4,"inputV":3.3,"peerV":3.3,"loadMA":46,"ambientC":40,"i2c":{"kHz":400,"capPF":110},"spi":{"maxHz":800000}},"board":{"widthMM":56,"heightMM":42,"layers":2,"ports":{"power":"left","uart":"right","spi":"bottom","i2c":"top","updi":"top"}}},"spi":{"name":"磨豆机 SPI 扩展板","circuit":{"kind":"busBoard","mcu":"auto","flashKB":2,"inputV":5,"peerV":3.3,"loadMA":22,"ambientC":40,"spi":{"maxHz":200000}},"board":{"widthMM":45,"heightMM":34,"layers":2,"ports":{"power":"top","spi":"left","io":"bottom","updi":"right"}}}};
+const connectors={power:'电源',uart:'串口',probe:'探头',indicator:'指示灯',key:'按键',updi:'UPDI'};
+const bounds={widthMM:[38,90],heightMM:[30,70],minT:[-20,110],maxT:[-20,110],maxProbeMW:[.01,5],r25Ohm:[1000,100000],betaK:[1500,5500]};
+const hints={busBoard:'按所选总线和所需程序空间匹配主控。外设需另接，预估数值在保存前更新。只适用于同板或短线连接的 3.3 V 低压模块。',coffeeAux:'外部稳压 5 V，使用同电平 UART、外接 NTC、干接点和低速指示灯。需自行编写固件。禁止接电机、加热器、线圈或市电。',lowpass:'用一阶 RC 抑制高频干扰。请同时核实信号源和负载。',divider:'按输入最大值和 ADC 输入上限挑选阻容。请预留真实工况所需的余量。',ntc:'使用板外两线探头和高阻 ADC。探头不在板上物料中。'};
+const memory={ATtiny202:[2,128],ATtiny402:[4,256],ATtiny404:[4,256],ATtiny804:[8,512],ATtiny1604:[16,1024],CH32V003F4P6:[16,2048]};
+const fields={
+ sramBytes:['SRAM 下限（字节，0 为未指定）',0,2048],
+ sensorAddress:['传感器地址（十进制）',8,119],displayAddress:['显示屏地址（十进制）',8,119],
+ loadMA:['外设合计峰值 (mA)',0,100],ambientC:['环境上限 (°C)',0,70],capPF:['每线估算总电容 (pF)',10,400],
+ sinkMA:['最小灌电流能力 (mA，0.4 V)',.5,3],externalOhm:['每线外部等效上拉 (Ω，±5%)',500,50000],maxHz:['外设允许的 SPI 时钟上限 (Hz)',78125,1250000],
+ tolerancePct:['5 V 供电偏差 (±%)',0,5],settleMs:['滤波稳定时间上限 (ms)',.01,200],ledShortLimitMA:['灯口短接电流上限 (mA)',.1,6],
+ maxInputV:['输入上限 (V)',.1,12],sourceOhmMax:['源电阻上限 (Ω)',0,1e5],loadOhmMin:['负载电阻下限 (Ω)',1e3,1e9],
+ maxOutputV:['输出上限 (V)',.1,12],targetRatio:['目标分压比',.001,.999],targetHz:['目标截止频率 (Hz)',1,1e6],
+ minGain:['最小直流增益',.5,1],maxErrorPct:['允许相对误差 (%)',.1,60],capNF:['电容 (nF)',10,100],
+ referenceV:['参考电压 (V)',.5,5],r25Ohm:['25 °C 探头阻值 (Ω)',1e3,1e6],betaK:['探头 B 值 (K)',1e3,6e3],
+ minT:['最低温度 (°C)',-40,150],maxT:['最高温度 (°C)',-40,150],maxProbeMW:['探头功耗上限 (mW)',.001,10],
+ widthMM:['板宽 (mm)',16,100],heightMM:['板高 (mm)',14,80]
+};
+const edges={left:'左侧',right:'右侧',top:'上侧',bottom:'下侧'};
+function field(box,id,label,control){
+ const el=document.createElement('label');el.textContent=label;el.append(control);control.id=id;$(box).append(el);
+}
+function select(box,id,label,options,value){
+ const el=document.createElement('select');
+ for(const k in options)el.add(new Option(options[k],k));el.value=value;field(box,id,label,el);
+}
+function number(box,id,value){
+ const [name,min,max]=fields[id],el=document.createElement('input');
+ Object.assign(el,{type:'number',value,min,max:id==='maxErrorPct'&&$('kind').value==='divider'?30:max,step:'any',required:true});
+ if($('kind').value==='coffeeAux'&&bounds[id]) [el.min,el.max]=bounds[id];
+ if($('kind').value==='busBoard'){
+  if(id==='widthMM')[el.min,el.max]=[40,90];
+  if(id==='heightMM')[el.min,el.max]=[32,70];
+  if(['sramBytes','maxHz','sensorAddress','displayAddress'].includes(id))el.step=1;
+ }
+ el.title=el.min+' ～ '+el.max;
+ field(box,id,name,el);
+}
+const busOptions={power:'J1 电源',uart:'J2 串口',i2c:'J3 I²C',spi:'J4 SPI',io:'J5 信号',updi:'J6 UPDI'};
+const modulePorts={power:'J1 电源',uart:'J2 串口',sensor:'J3 传感器',display:'J4 显示',key:'J5 按键',updi:'J6 UPDI',swio:'J6 SWIO / NRST',indicator:'J7 状态灯'};
+const switches=['hasSensor','hasDisplay','hasKey','hasUart','hasIndicator'];
+function busInputs(ex){
+ const c=ex.circuit;
+ select('params','mcu','选择主控',{auto:'按接口和容量自动选择 AVR',ATtiny202:'ATtiny202 · 8 脚',ATtiny402:'ATtiny402 · 8 脚',ATtiny404:'ATtiny404 · 14 脚',ATtiny804:'ATtiny804 · 14 脚',ATtiny1604:'ATtiny1604 · 14 脚',...(c.modules?{CH32V003F4P6:'CH32V003F4P6 · 20 脚 RISC-V'}:{})},c.mcu);
+ select('params','flashKB','程序空间下限 (KB)',Object.fromEntries(Array.from({length:16},(_,i)=>[i+1,i+1])),c.flashKB);
+ number('params','sramBytes',c.sramBytes??0);
+ select('params','inputV','外部稳压输入',{'3.3':'3.3 V 直接供电','5':'5 V → 板载 3.3 V'},c.inputV);
+ number('params','loadMA',c.loadMA);number('params','ambientC',c.ambientC);
+ if(c.modules){
+  switches.forEach((id,i)=>{$(id).checked=!![c.modules.sensorAddress,c.modules.display,c.modules.key,c.modules.uart,c.modules.indicator][i];});
+  select('params','displayBus','显示屏接口',{spi:'SPI · 独立 D/C',i2c:'I²C · 可与传感器共线'},c.modules.display?.bus??'spi');
+  number('params','sensorAddress',c.modules.sensorAddress??72);
+  number('params','displayAddress',c.modules.display?.address??60);
+ }
+ if(c.i2c||c.modules){
+  select('params','kHz','I²C 目标速率 (kHz)',{100:100,400:400},c.i2c?.kHz??100);
+  number('params','capPF',c.i2c?.capPF??110);
+  number('params','sinkMA',c.i2c?.sinkMA??3);
+  select('params','pull','上拉来源',{local:'本板安装，外设无上拉',remote:'外设已安装，本板不装'},'local');
+  number('params','externalOhm',4700);
+ }
+ if(c.spi||c.modules)number('params','maxHz',c.spi?.maxHz??800000);
+ for(const id of ['widthMM','heightMM'])number('board',id,ex.board[id]);
+ for(const [id,label]of Object.entries(c.modules?modulePorts:busOptions))select('board',id,label,edges,ex.board.ports[id]??(id==='spi'?'right':id==='uart'?'right':'top'));
+ update();
+}
+function busValue(c,b){
+ const num=id=>Number($(id).value);
+ const toggle=(id,active)=>{const x=$(id);x.disabled=!active;x.parentElement.hidden=!active;};
+ Object.assign(c,{mcu:$('mcu').value,flashKB:num('flashKB'),inputV:num('inputV'),peerV:3.3,loadMA:num('loadMA'),ambientC:num('ambientC')});
+ if(num('sramBytes'))c.sramBytes=num('sramBytes');
+ const custom=!$('modules').hidden;
+ const on=id=>$(id).checked;
+ let modIssue='';
+ if(custom){
+  const m=c.modules={key:on('hasKey'),uart:on('hasUart'),indicator:on('hasIndicator')};
+  if(on('hasSensor'))m.sensorAddress=num('sensorAddress');
+  if(on('hasDisplay')){
+   const bus=$('displayBus').value;
+   m.display=bus==='spi'?{bus}:{bus,address:num('displayAddress')};
+  }
+  const i=on('hasSensor')||m.display?.bus==='i2c';
+  toggle('displayBus',on('hasDisplay'));toggle('sensorAddress',on('hasSensor'));
+  toggle('displayAddress',m.display?.bus==='i2c');
+  for(const id of ['kHz','capPF','sinkMA','pull','externalOhm'])toggle(id,i);
+  toggle('maxHz',m.display?.bus==='spi');
+  if(!switches.some(on))modIssue='请至少选择一个功能。';
+  if(on('hasSensor')&&m.display?.address===m.sensorAddress)modIssue='同一 I²C 总线不能使用相同地址。请核对实际地址。';
+ }
+ if($('kHz')&&!$('kHz').disabled){
+  c.i2c={kHz:num('kHz'),capPF:num('capPF'),sinkMA:num('sinkMA')};
+  const remote=$('pull').value==='remote';
+  toggle('externalOhm',remote);if(remote)c.i2c.externalOhm=num('externalOhm');
+ }
+ if($('maxHz')&&!$('maxHz').disabled)c.spi={maxHz:num('maxHz')};
+ const dual=c.i2c&&c.spi||custom&&(c.spi&&(c.modules.uart||c.modules.key||c.modules.indicator)||
+  2*!!c.i2c+2*c.modules.uart+Number(c.modules.key)+Number(c.modules.indicator)>5),chip=c.mcu==='auto'?(Object.keys(memory).find(id=>id!=='CH32V003F4P6'&&
+     memory[id][0]>=c.flashKB&&memory[id][1]>=(c.sramBytes??0)&&(!dual||!['ATtiny202','ATtiny402'].includes(id)))??'ATtiny1604'):c.mcu;
+ const wch=chip==='CH32V003F4P6';
+ const wide=!['ATtiny202','ATtiny402'].includes(chip);
+ const active=custom?{power:true,sensor:on('hasSensor'),display:on('hasDisplay'),key:on('hasKey'),uart:on('hasUart'),indicator:on('hasIndicator'),updi:!wch,swio:wch}:{power:true,uart:wide||!!c.i2c,i2c:wide||!!c.i2c,spi:wide||!!c.spi,io:!wide,updi:true};
+ const names=custom?modulePorts:{...busOptions,uart:wide?'J2 串口与 IO':'J2 串口',io:c.i2c?'J5 AIN3':'J5 READY',
+  i2c:c.i2c?'J3 I²C':'J3 PB 扩展',spi:c.spi?'J4 SPI':'J4 PA 扩展'};
+ Object.assign(b,{widthMM:num('widthMM'),heightMM:num('heightMM'),layers:2,ports:{}});
+ for(const k in active){
+  toggle(k,active[k]);$(k).parentElement.firstChild.textContent=names[k];
+  if(active[k])b.ports[k]=$(k).value;
+ }
+ for(const side in edges)$(side).textContent=Object.keys(b.ports).filter(k=>b.ports[k]===side).map(k=>names[k]).join(' · ');
+ $('center').textContent=chip+' · 3.3 V';
+ $('portHint').textContent='仅接 3.3 V 逻辑，外设共地。UPDI 的 VDD 只作参考。接线请按结果页的针脚表核对。';
+ const ldo=c.inputV===5;
+ const msg=[b.widthMM+' × '+b.heightMM+' mm',chip,memory[chip][0]+' KB Flash / '+memory[chip][1]+' B SRAM',ldo?'板载 MCP1700':'外部 3.3 V'];
+ let problem=modIssue,budget=15+c.loadMA+(c.spi?3.465/9.9:0);
+ if(custom){
+  budget+=(c.modules.indicator?7:0)+(c.modules.key ? .35 : 0);
+  $('portHint').textContent='每边至多两个排针。未占用的 IO 会引出到空闲板边。请按结果页的逐脚表接线。';
+ }
+ if(wch){
+  budget+=3.465/35;
+  if(Object.keys(b.ports).length===7&&c.modules.display?.bus==='i2c')
+   problem||='共用 I²C 的五种功能需要九组排针，超过八组。请减少一个功能或改选 AVR。';
+  $('portHint').textContent='J6 依次为参考电压、SWIO、地、NRST。保留 PD1、PD7 和内部 24 MHz 时钟。'+
+   (c.spi?'PC1 复用 SDA 和 NSS，启用软件 NSS，使用 PC3 作片选。':'')+'空闲 IO 自动引出，按逐脚表接线。';
+ }
+ if(dual&&!wide)problem='引脚复用冲突或引脚不足。请选择自动或 14 脚型号。';
+ else if(memory[chip][0]<c.flashKB||memory[chip][1]<(c.sramBytes??0))
+   problem=c.mcu==='auto'&&c.sramBytes>1024?'自动选型只选 AVR，SRAM 上限 1024 字节。自由组合可手选 CH32V003F4P6 并改用 SWIO。':chip+' 的程序空间或 SRAM 不足。请核对容量或改用更大容量的型号。';
+ if(c.i2c){
+  const q=c.i2c,remote=q.externalOhm!=null,t=remote ? .05 : .01;
+  const opts=remote?[q.externalOhm]:[4700,2000,10000];
+  const selected=opts.find(v=>.8473*v*(1+t)*q.capPF*.001<=(q.kHz===400?300:1000)&&3065/(v*(1-t))<=q.sinkMA);
+  if(!selected)problem||='上拉不满足上升时间或灌电流要求，请核对电容、速率和外设条件。';
+  else{budget+=2*Number((3465/(selected*(1-t))).toFixed(6));msg.push((remote?'外部':'板载')+'上拉 '+selected+' Ω');}
+  if(!custom&&wide&&ldo&&!remote)problem||='14 脚主控、板载稳压和板载上拉同时使用超出 32 条支路。可改用外部 3.3 V。只有外设确有上拉时才选外设上拉。';
+ }
+ if(c.spi){
+  const clock=wch?24e6:1e7,d=(wch?[2,4,8,16,32,64,128,256]:[8,16,32,64,128]).find(v=>clock/v<=c.spi.maxHz);
+  if(!Number.isInteger(c.spi.maxHz))problem||='SPI 时钟上限请填写整数。';
+  if(d)msg.push('SPI '+clock/d+' Hz');
+  else problem||='该时钟上限低于主控最低标称 SPI 时钟 93750 Hz。';
+ }
+ if(budget>100)problem||='加上主控余量和上拉后超过整板 100 mA 的设计预算。';
+ if(ldo&&c.ambientC+.4*(2.115*budget+.0525)>105)problem||='估算结温超过 105 °C 设计目标，建议降低负载或外部稳压。';
+ msg.push('电流预算 '+budget.toFixed(2)+' mA');
+ $('ports').textContent=msg.join('　·　');return problem;
+}
+
+function reset(){
+ // A blank template can be shared. Each design needs its own workspace.
+ $('out').value='';
+ const k=$('kind').value,aux=k==='coffeeAux',bus=k==='busBoard',ex=bus?busExamples[$('bus').value]:aux?presets[$('preset').value]:examples[k],v={...ex.circuit};delete v.kind;
+ $('modules').hidden=!bus||!ex.circuit.modules;
+ $('twice').disabled=$('twice').hidden=!bus;
+ if(!bus&&$('action').value==='optimize')$('action').value='plan';
+ $('pointsLabel').hidden=$('generalNote').hidden=aux||bus;$('presetLabel').hidden=!aux;
+ $('busLabel').hidden=!bus;$('map').hidden=!aux&&!bus;
+ $('center').textContent='ATtiny402 · 5 V';$('portHint').textContent=auxHint;
+ if(aux)for(const id of ['supplyV','load','key','peerV'])delete v[id];
+ if(k==='divider')v.maxErrorPct=5;
+ if(v.rangeC){[v.minT,v.maxT]=v.rangeC;delete v.rangeC;}
+ $('title').value=ex.name;$('explain').textContent=hints[k];$('points').checked=!!ex.testPoints;
+ $('board').replaceChildren();$('params').replaceChildren();
+ if(bus)return busInputs(ex);
+ for(const id in v)id==='baud'?select('params','baud','UART 波特率 (bps)',{9600:'9600',19200:'19200',38400:'38400',57600:'57600',115200:'115200'},v[id]):id==='capNF'?select('params',id,fields[id][0],{10:'10',100:'100'},v[id]):number('params',id,v[id]);
+ for(const id of ['widthMM','heightMM'])number('board',id,ex.board[id]);
+ if(aux){
+  Object.keys(connectors).forEach((name,i)=>select('board',name,'J'+(i+1)+' '+connectors[name],edges,ex.board.ports[name]));
+  update();return;
+ }
+ select('board','input','J1 输入或参考',edges,'left');select('board','output','J2 输出',edges,'right');
+ if(k==='ntc')select('board','probe','J3 外接探头',edges,'top');
+ update();
+}
+function update(){
+ const kind=$('kind').value,aux=kind==='coffeeAux',bus=kind==='busBoard',circuit={kind},board={},action=$('action').value;
+ const issue=bus?busValue(circuit,board):'';
+ if(aux)Object.assign(circuit,{supplyV:5,peerV:5,load:'indicator',key:'dryContact'});
+ if(!bus)for(const x of $('params').querySelectorAll('input,select'))circuit[x.id]=Number(x.value);
+ if(aux||kind==='ntc'){circuit.rangeC=[circuit.minT,circuit.maxT];delete circuit.minT;delete circuit.maxT;}
+ if(!bus)for(const x of $('board').querySelectorAll('input,select'))board[x.id]=x.type==='number'?Number(x.value):x.value;
+ if(aux){
+  board.layers=2;board.ports={};
+  for(const id in connectors){board.ports[id]=board[id];delete board[id];}
+  for(const side in edges)$(side).textContent=Object.keys(connectors).map((name,i)=>board.ports[name]===side?'J'+(i+1)+' '+connectors[name]:'').filter(Boolean).join(' · ');
+ }
+ const ports=aux||bus?Object.values(board.ports):[board.input,board.output,board.probe].filter(Boolean);
+ if(!bus)$('ports').textContent=board.widthMM+' × '+board.heightMM+' mm　'+ports.map((e,i)=>'J'+(i+1)+' '+edges[e]).join(' · ');
+ const q={action,brief:{name:$('title').value.trim(),circuit,board,testPoints:$('points').checked}};
+ if(aux||bus)delete q.brief.testPoints;
+ $('paths').hidden=action==='plan';$('engine').hidden=!['run','optimize'].includes(action);
+ $('twiceHint').hidden=action!=='optimize';
+ if(action!=='plan'){q.blankTemplatePath=$('template').value.trim();q.outputDirectory=$('out').value.trim();}
+ const problem=!$('form').checkValidity()?'请核对必填项和数值范围。':
+  !/^[\p{L}\p{N} ._()+-]{1,60}$/u.test(q.brief.name)?'设计名称可用文字、数字、空格和 ._()+-。':
+  issue?issue:(aux||bus)&&Object.keys(edges).some(k=>ports.filter(e=>e===k).length>2)?'同一板边最多安排两个排针，请分开接口。':
+  !aux&&!bus&&new Set(ports).size!==ports.length?'请为每个接口选择不同的板边。':
+  circuit.rangeC&&circuit.rangeC[0]>=circuit.rangeC[1]?'最低温度必须小于最高温度。':
+  circuit.maxOutputV>=circuit.maxInputV?'分压后的上限要小于输入上限。':
+  action!=='plan'&&(!/^\/.+\.eprj2$/i.test(q.blankTemplatePath)||!/^\/.+/.test(q.outputDirectory))?'请填写空白工程和新目录的绝对路径。':'';
+ $('error').textContent=problem;$('save').disabled=!!problem;$('json').textContent=JSON.stringify(q,null,2);
+ return !problem;
+}
+$('form').oninput=e=>{if([...switches,'displayBus','mcu','inputV','flashKB','sramBytes','pull'].includes(e.target.id))$('out').value='';if(!['kind','preset','bus'].includes(e.target.id))update();};
+$('kind').onchange=$('bus').onchange=$('preset').onchange=reset;
+$('form').onsubmit=e=>{
+ e.preventDefault();if(!update())return;
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([$('json').textContent+'\n'],{type:'application/json'}));
+ a.download='board.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),15000);
+};
+reset();
+</script></body></html>

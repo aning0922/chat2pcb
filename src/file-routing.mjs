@@ -1,4 +1,4 @@
-import {z} from 'zod';import {readFile,writeFile,mkdir,realpath,stat} from 'node:fs/promises';import path from 'node:path';
+import {z} from 'zod/v3';import {readFile,writeFile,mkdir,realpath,stat} from 'node:fs/promises';import path from 'node:path';
 import {p3Target,readOwnedRouting,compareRoutingCheckpoint,routingScript} from './p3.mjs';import {pcbBound,pcbSnapshot,comparePreservedPcbSnapshot,pcbScript} from './pcb.mjs';import {persist,load} from './workflow.mjs';
 import {fingerprint} from './drawing.mjs';import {archive} from './finish.mjs';import {resourceIdentityScript,resourceAnchorPath} from './resources.mjs';import {unresolvedActions,verifyAddedCopper,verifyLayoutSnapshot} from './pcb-validation.mjs';
 import {fileSha,readDsn,readSes} from './specctra.mjs';import {planSesImport} from './ses-plan.mjs';import {compareFilePreservation} from './file-preservation.mjs';import {readNativeRuleEvidence,readNativeEvidence,verifyFileRoute,losslessView} from './file-checkpoint.mjs';

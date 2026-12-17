@@ -1,0 +1,20 @@
+{
+  "action": "plan",
+  "brief": {
+    "name": "低速信号低通板",
+    "circuit": {
+      "kind": "lowpass",
+      "targetHz": 1600,
+      "maxInputV": 3.3,
+      "sourceOhmMax": 50,
+      "loadOhmMin": 1000000,
+      "minGain": 0.98,
+      "maxErrorPct": 20
+    },
+    "board": {
+      "widthMM": 28,
+      "heightMM": 18
+    },
+    "testPoints": true
+  }
+}

@@ -4,7 +4,7 @@
       "command": "/bin/sh",
       "args": ["./scripts/launch-mcp.sh"],
       "cwd": ".",
-      "env_vars": ["PATH", "TMPDIR", "CODEX_MCP_NODE_PATH", "JLCEDA_CLI_PATH"],
+      "env_vars": ["PATH", "TMPDIR", "JLC_EDA_NODE_PATH", "CODEX_MCP_NODE_PATH", "JLCEDA_CLI_PATH", "JLCEDA_EDITOR_TMPDIR", "JLCEDA_PLACEMENT_ENGINE"],
       "startup_timeout_sec": 15,
       "tool_timeout_sec": 360
     }

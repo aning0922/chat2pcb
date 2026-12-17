@@ -1,13 +1,10 @@
-# Roadmap / 路线
+# CopperBrief roadmap
 
-2026-11-20 · Qualification sequence / 后续验收顺序。
+| Stage | What needs to work |
+| --- | --- |
+| Available in this preview | Plan supported two-layer circuits, create an editable work copy, compare layouts and verify native and exported geometry. [Evidence](validation.md) |
+| Next | Let an agent turn an unfamiliar brief into checked dimensions, connector constraints and a proposed wiring table. Explain failed trials and recheck one requested change while protecting the original. |
+| More boards | Compare routing and return paths under new mechanical constraints. Test the same component change from each supported host. |
+| Longer term | Compare two, four and six layers for denser controllers and camera boards. Verify each physical layer and drill set before widening the supported scope. |
 
-| State / 状态 | Work / 工作 |
-|---|---|
-| **Completed within scope / 限定完成** | 4.1.71 model source reading; RC schematic and initial sync; constrained placement and native routing; compatible C1 replacement, preservation and fresh disk verification. / A6–A9-R1 已取得限定实机结果。 |
-| **Current source / 当前源码** | A31-r4 supports multi-sheet continuation, placement on either side and routing against filled copper planes. The 12-sheet board still has 348 remaining connections. / 多页增量、双面放件和覆铜后的局部布线已核验，12 页案例仍有 348 处待连。[Validation / 验证记录](validation.md) |
-| **Next / 下一步** | Review the board-level differences before authorizing a hardware design change. / 先确认支路差异，再确定下一次电路修改范围。 |
-| **Before a new runtime release / 新运行包前** | Select a candidate, qualify actual chat-host loading, complete the RC user journey, and verify packages and installation. / 实际宿主、完整使用体验及安装包验收。 |
-| **Later / 后续评估** | Broader connector changes, footprints and platforms, with explicit source, preservation and recovery evidence. / 依据证据扩展器件、封装和平台。 |
-
-See [development status](development-status.md) for the distinction between completed real-editor workflows and unfinished source. No promise of arbitrary whole-board optimization, production readiness or physical performance.
+当前支持限定的双层低压小板。下一步重点是需求澄清、尺寸试排、接口约束和单次改版复验。通用四层、六层控制板与相机板仍是目标。

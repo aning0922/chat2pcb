@@ -25,6 +25,30 @@ function scopeIssues(u,live,expected){
  return {issues,added,rules};
 }
 
+// One explicit cleanup may follow the native guard's synchronous refusal
+// before it reached the delete loop. Never infer a refusal from a timeout.
+export function provenCleanupRefusal(c,u,live,baseline){
+ const pre=c?.beforeNative,ret=c?.nativeResult,owned=u?.ownedProfiles;
+ if(c?.state!=='unknown'||c.rejectedAttempt||c.error||u?.cleanupVerified||owned?.length!==1||
+    ret?.status!=='failed'||ret.code!=='PCB_RULE_SCOPE_CHANGED_BEFORE_WRITE'||'deleted' in ret||
+    c.result?.status!=='unknown'||c.result.issues?.length!==1||c.result.issues[0].code!=='PCB_RULE_CLEANUP_SCOPE_MISMATCH'||
+    !eq(owned,c.ownedProfiles)||!owned[0].name||owned[0].name!==u.appliedProfileName||
+    !pre?.ruleConfiguration||!eq(pre.ruleConfiguration,baseline)||!Array.isArray(pre.ruleProfiles)||
+    !('defaultProfile' in ret)||!('defaultRuleProfile' in pre)||ret.defaultProfile!==pre.defaultRuleProfile||
+    !eq(ret.before,pre.ruleConfiguration)||!eq(ret.profiles,pre.ruleProfiles))return false;
+ const name=owned[0].name,prior=u.beforeNative;
+ const named=pre.ruleProfiles.filter(o=>o.name===name);
+ if(!prior||name===pre.defaultRuleProfile||name!==pre.ruleConfiguration.name||named.length!==1||!eq(named[0],owned[0])||
+    prior.defaultRuleProfile!==pre.defaultRuleProfile||!eq(pre.ruleProfiles.filter(o=>o.name!==name),prior.ruleProfiles))return false;
+ for(const {native:n,document:d} of [c.result,live]){
+  if(n?.status!=='ok'||d?.status!=='ok'||d.truncated!==false||!Array.isArray(d.components)||
+     !eq(n.ruleConfiguration,pre.ruleConfiguration)||!eq(n.ruleProfiles,pre.ruleProfiles)||
+     n.defaultRuleProfile!==pre.defaultRuleProfile||n.layers!==pre.layers||!eq(n.objects,pre.objects)||
+     !eq(pcbSnapshot(d),c.beforeDocument))return false;
+ }
+ return true;
+}
+
 export const ruleRecoveryWorkflow={async autoConfigureRules(p,{dir,r,key,old,hash}){
  if(p.phase==='verify_auto'&&!old?.autoRecovery)return {status:'failed',code:'PCB_RULE_AUTO_NO_RECORDED_ACTION'};
  if(!old?.autoRecovery){
@@ -53,12 +77,15 @@ export const ruleRecoveryWorkflow={async autoConfigureRules(p,{dir,r,key,old,has
  const cleanupKey='rules_cleanup/'+p.requestId;let c=r.pcbActions[cleanupKey];
  const live=await snapshot(this,p),n=live.native;
  if(n?.status!=='ok'||live.document?.status!=='ok')return {status:'unknown',code:'PCB_RULE_CLEANUP_READ_INCOMPLETE',...live};
- if(!c){
+ const retry=c&&p.phase==='cleanup'&&!p.fromFinish&&provenCleanupRefusal(c,u,live,r.pcbRuleBaseline);
+ if(!c||retry){
   if(!eq(n.ruleConfiguration,r.pcbRuleBaseline)||owned.some(x=>n.ruleProfiles.filter(y=>y.name===x.name&&eq(x,y)).length!==1)||u.beforeNative.ruleProfiles.some(x=>!n.ruleProfiles.some(y=>eq(x,y)))||n.defaultRuleProfile!==u.beforeNative.defaultRuleProfile)return {status:'unknown',code:'PCB_RULE_CLEANUP_OWNERSHIP_CHANGED',...live};
-  c={state:'pending',ownedProfiles:owned,beforeNative:n,beforeDocument:pcbSnapshot(live.document),startedAt:new Date().toISOString()};r.pcbActions[cleanupKey]=c;await persist(dir,r);
+  c={state:'pending',ownedProfiles:owned,beforeNative:n,beforeDocument:pcbSnapshot(live.document),startedAt:new Date().toISOString(),...(retry?{rejectedAttempt:c}:{})};r.pcbActions[cleanupKey]=c;await persist(dir,r);
   try{c.nativeResult=await this.invoke(p.sessionId,routingScript({...p,operation:'rules_cleanup',beforeRules:n.ruleConfiguration,beforeProfiles:n.ruleProfiles,beforeDefault:n.defaultRuleProfile,ownedProfiles:owned}));c.state='unknown';await persist(dir,r);}catch(e){c.state='unknown';c.error={code:e.code,message:e.message};await persist(dir,r);return {status:'unknown',code:e.code??'PCB_RULE_CLEANUP_UNKNOWN'};}
  }
  const after=await snapshot(this,p),expected=c.beforeNative.ruleProfiles.filter(x=>!owned.some(y=>y.name===x.name)),issues=[];
  if(after.native?.status!=='ok'||after.document?.status!=='ok'||!eq(after.native.ruleProfiles,expected)||after.native.defaultRuleProfile!==c.beforeNative.defaultRuleProfile||!eq(after.native.ruleConfiguration,c.beforeNative.ruleConfiguration)||!eq(after.native.objects,c.beforeNative.objects)||after.native.layers!==c.beforeNative.layers||positionDiff(c.beforeDocument,pcbSnapshot(after.document)).length)issues.push({code:'PCB_RULE_CLEANUP_SCOPE_MISMATCH'});
- const result={status:issues.length?'unknown':'ok',issues,...after,nativeMutationReplayed:false,ownedProfileNames:owned.map(x=>x.name)};c.result=result;if(!issues.length){c.state='completed';u.cleanupVerified=true;}await persist(dir,r);return result;
+ const result={status:issues.length?'unknown':'ok',issues,...after,nativeMutationReplayed:false,ownedProfileNames:owned.map(x=>x.name),...(retry?{recoveredPreWriteRefusal:true}:{})};
+ if(issues.length&&provenCleanupRefusal({...c,result},u,after,r.pcbRuleBaseline))result.nextAction='已核对写前拒绝与未变化的规则和板面。可用同一规则请求及原参数显式执行一次 configure_pcb_rules 的 cleanup，核实成功后再完成工程。';
+ c.result=result;if(!issues.length){c.state='completed';u.cleanupVerified=true;}await persist(dir,r);return result;
 }};

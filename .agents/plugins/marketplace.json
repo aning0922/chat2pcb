@@ -1,7 +1,7 @@
 {
   "name": "jlc-eda-alpha",
   "interface": {
-    "displayName": "JLC EDA Alpha"
+    "displayName": "CopperBrief Alpha"
   },
   "plugins": [
     {

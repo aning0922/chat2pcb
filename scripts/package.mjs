@@ -17,6 +17,9 @@ async function files(names,prefix=''){
 }
 await mkdir(out,{recursive:true});
 const source=await files(allow.source),runtime=await files(allow.runtime,'plugins/jlc-eda/');
+const launcher=await files(allow.runtimeRoot);
+Object.assign(runtime.result,launcher.result);
+runtime.manifest.push(...launcher.manifest);
 const market=JSON.parse(await readFile(path.join(root,'.agents/plugins/marketplace.json')));market.plugins[0].source.path='./plugins/jlc-eda';
 const mb=strToU8(JSON.stringify(market,null,2)+'\n');runtime.result['.agents/plugins/marketplace.json']=[mb,options];runtime.manifest.push({path:'.agents/plugins/marketplace.json',bytes:mb.length,sha256:sha(mb)});
 const outputs=[];
@@ -24,7 +27,7 @@ for(const [kind,entry]of [['source',source],['runtime',runtime]]){
  entry.manifest.sort((a,b)=>a.path.localeCompare(b.path,'en'));
  const manifest=JSON.stringify({version:pkg.version,kind,files:entry.manifest},null,2)+'\n';
  entry.result['MANIFEST.json']=[strToU8(manifest),options];
- const name=`codex-jlc-eda-${pkg.version}-${kind}.zip`,bytes=zipSync(entry.result,options);
+ const name=`${pkg.name}-${pkg.version}-${kind}.zip`,bytes=zipSync(entry.result,options);
  await writeFile(path.join(out,name),bytes);await writeFile(path.join(out,`${kind}-manifest.json`),manifest);
  outputs.push({name,bytes:bytes.length,sha256:sha(bytes),payloadFiles:entry.manifest.length,manifest:'MANIFEST.json (self excluded)'});
 }

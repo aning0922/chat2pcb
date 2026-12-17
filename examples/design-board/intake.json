@@ -1,0 +1,37 @@
+{
+  "action": "plan",
+  "brief": {
+    "name": "烘豆机进风测温与状态灯辅助板",
+    "circuit": {
+      "kind": "coffeeAux",
+      "supplyV": 5,
+      "tolerancePct": 5,
+      "r25Ohm": 10000,
+      "betaK": 3950,
+      "rangeC": [
+        0,
+        65
+      ],
+      "maxProbeMW": 0.4,
+      "settleMs": 4,
+      "baud": 38400,
+      "peerV": 5,
+      "ledShortLimitMA": 1,
+      "load": "indicator",
+      "key": "dryContact"
+    },
+    "board": {
+      "widthMM": 52,
+      "heightMM": 39,
+      "layers": 2,
+      "ports": {
+        "power": "bottom",
+        "uart": "left",
+        "probe": "top",
+        "indicator": "right",
+        "key": "right",
+        "updi": "top"
+      }
+    }
+  }
+}

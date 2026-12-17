@@ -1,4 +1,4 @@
-import {z} from 'zod';
+import {z} from 'zod/v3';
 import path from 'node:path';
 import {readFile,realpath,stat,writeFile} from 'node:fs/promises';
 import {isDeepStrictEqual as equal} from 'node:util';

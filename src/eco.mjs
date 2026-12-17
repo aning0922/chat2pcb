@@ -2,7 +2,7 @@ import {readSelectedSchematicPng} from './drawing.mjs';
 import {noteChangesSchema,notesPhases} from './schematic-notes-input.mjs';
 import {pageAdditionSchema,pageWiresSchema,addPageWorkflow} from './page-addition.mjs';
 import {passiveInput} from './passive-input.mjs';
-import {z} from 'zod';
+import {z} from 'zod/v3';
 import {readFile,writeFile,mkdir,copyFile,realpath,stat,lstat} from 'node:fs/promises';
 import {constants} from 'node:fs';
 import path from 'node:path';

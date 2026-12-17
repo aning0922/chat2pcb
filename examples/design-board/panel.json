@@ -1,0 +1,45 @@
+{
+  "action": "plan",
+  "brief": {
+    "name": "烘豆机采集与显示辅助板",
+    "circuit": {
+      "kind": "busBoard",
+      "mcu": "auto",
+      "flashKB": 4,
+      "inputV": 3.3,
+      "peerV": 3.3,
+      "loadMA": 44,
+      "ambientC": 40,
+      "i2c": {
+        "kHz": 400,
+        "capPF": 110
+      },
+      "spi": {
+        "maxHz": 800000
+      },
+      "modules": {
+        "sensorAddress": 72,
+        "display": {
+          "bus": "spi"
+        },
+        "key": true,
+        "uart": true,
+        "indicator": true
+      }
+    },
+    "board": {
+      "widthMM": 60,
+      "heightMM": 46,
+      "layers": 2,
+      "ports": {
+        "power": "left",
+        "uart": "right",
+        "sensor": "top",
+        "display": "bottom",
+        "updi": "top",
+        "key": "right",
+        "indicator": "bottom"
+      }
+    }
+  }
+}

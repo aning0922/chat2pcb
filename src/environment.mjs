@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto';
 import {getDefaultEnvironment} from '@modelcontextprotocol/sdk/client/stdio.js';
 export function protocolEnvironment(env=process.env){
  const result={...getDefaultEnvironment(),TMPDIR:env.TMPDIR??os.tmpdir()};
- for(const key of ['PATH','JLCEDA_CLI_PATH','CODEX_MCP_NODE_PATH'])if(env[key])result[key]=env[key];
+ for(const key of ['PATH','JLCEDA_CLI_PATH','JLCEDA_EDITOR_TMPDIR','JLC_EDA_NODE_PATH','CODEX_MCP_NODE_PATH'])if(env[key])result[key]=env[key];
  return result;
 }
 export function environmentIdentity(env=process.env){

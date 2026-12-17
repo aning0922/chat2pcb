@@ -1,4 +1,4 @@
-import {z} from 'zod';
+import {z} from 'zod/v3';
 // Native PCB lengths serialize at 0.0001 mil precision. Only recognized mm
 // measurements get this tolerance; names, controls, units and topology stay exact.
 export function compareNativeRuleConfig(expected,actual){

@@ -15,7 +15,7 @@ jobs:
           node-version: ${{ matrix.node }}
           cache: npm
       - name: Verify package root
-        run: node -e 'if(require("./package.json").name!=="codex-jlc-eda") process.exit(1)'
+        run: node -e 'if(require("./package.json").name!=="copperbrief") process.exit(1)'
       - run: npm --prefix "$GITHUB_WORKSPACE" ci --ignore-scripts --no-audit --no-fund
       - run: npm --prefix "$GITHUB_WORKSPACE" test
       - run: npm --prefix "$GITHUB_WORKSPACE" run test:protocol

@@ -3,6 +3,7 @@
 import {fingerprint} from './drawing.mjs';
 import {confirmedFailedStageAction,unresolvedActions,verifyLayoutSnapshot} from './pcb-validation.mjs';
 import {isOwnedFootprintVia} from './footprint-vias.mjs';
+import {boardCopperLayers} from './copper.mjs';
 import {provenPlanes} from './copper-surface.mjs';
 import {compareRoutingCheckpoint} from './p3.mjs';
 import {pcbSnapshot,comparePreservedPcbSnapshot,recordedPageIds} from './pcb.mjs';
@@ -42,7 +43,7 @@ function closedLayoutStage(source,origin){
  }
  if(accepted){
   try{provenPlanes(routing);}catch{fail('CONTINUATION_CLOSED_PLANE_UNVERIFIED');}
-  const supported=x=>['Pour','Poured'].includes(x.kind)||x.net&&(x.kind==='Line'&&[1,2].includes(x.layer)||x.kind==='Via'&&x.viaType===0&&[x.x,x.y,x.diameter,x.holeDiameter].every(Number.isFinite)&&x.diameter>x.holeDiameter&&x.holeDiameter>0);
+  const supported=x=>['Pour','Poured'].includes(x.kind)||x.net&&(x.kind==='Line'&&boardCopperLayers(d.native.layers).includes(x.layer)||x.kind==='Via'&&x.viaType===0&&[x.x,x.y,x.diameter,x.holeDiameter].every(Number.isFinite)&&x.diameter>x.holeDiameter&&x.holeDiameter>0);
   if(!routing.length||routing.some(x=>!supported(x))||
      d.copperCheckpoint?.status!=='matched'||d.fullArchive?.status!=='matched'||
      !exact(accepted.archives?.pcb,d.design.pcb)||!exact(accepted.archives?.schematic,d.design.schematic)||
@@ -51,9 +52,22 @@ function closedLayoutStage(source,origin){
  return {kind:accepted?'closed_routed_layout':'closed_unrouted_layout',sourcePath:origin.sourcePath,sourceSha256:origin.sourceSha256,sourceJournalSha256:origin.sourceJournalSha256,
   sourceProjectUuid:d.document.projectUuid,sourceSessionId:source.sessionId,document:pcbSnapshot(d.document),native:d.native,design:f.design};
 }
+export function selectRecordedCopperStage(source,origin){
+ const intent=origin.intent,action=source.pcbActions?.['route/'+intent?.actionRequestId];
+ if(!action||action.state!=='completed'||action.invalidation||!action.batch||source.kind!=='task_work_project'||!source.openPathConfirmed||
+    intent.sourceFileSha256!==origin.sourceSha256||intent.sourceJournalSha256!==origin.sourceJournalSha256||
+    !action.afterNative?.objects?.length||!action.after?.components?.length||!action.afterArchives?.pcbData||
+    action.result?.status!=='ok'||action.result?.addedComparison?.status!=='matched'||action.result?.fullPreservation?.status!=='matched'||
+    action.result?.layout?.status!=='matched'||!ruleCheckpointEqual(action.afterNative.ruleConfiguration,source.pcbRuleBaseline))fail('CONTINUATION_RECORDED_COPPER_UNVERIFIED');
+ const {pcb,schematic,schematicPages}=action.afterArchives;
+ if(!pcb?.sha256||!schematic?.sha256||!recordedPageIds(source).every(id=>schematicPages?.[id]?.sha256))fail('CONTINUATION_RECORDED_ARCHIVES_UNVERIFIED');
+ return {kind:'recorded_routed_copy',intent,sourcePath:origin.sourcePath,sourceSha256:origin.sourceSha256,sourceJournalSha256:origin.sourceJournalSha256,
+  sourceProjectUuid:source.projectUuid,sourceSessionId:source.sessionId,native:action.afterNative,document:action.after,
+  design:{pcb,schematic,...(schematicPages?{schematicPages}:{})}};
+}
 export function selectSavedStage(source,{sourcePath,sourceSha256,sourceJournalSha256}){
  const failed=Object.entries(source.pcbActions??{}).filter(([key,a])=>key.startsWith('route/')&&a.state==='failed_preserved');
- if(!failed.length&&source.finish?.state==='closed'&&source.pcbLayoutBaseline&&(!source.pcbCopperBaseline||['closed_unrouted_layout','closed_routed_layout'].includes(source.continuation?.selectedStage?.kind))&&!source.pcbFileRouteBaseline&&!source.pcbRepairBaseline)
+ if(!failed.length&&source.finish?.state==='closed'&&source.pcbLayoutBaseline&&(!source.pcbCopperBaseline||['closed_unrouted_layout','closed_routed_layout','recorded_routed_copy'].includes(source.continuation?.selectedStage?.kind))&&!source.pcbFileRouteBaseline&&!source.pcbRepairBaseline)
   return closedLayoutStage(source,{sourcePath,sourceSha256,sourceJournalSha256});
  if(!failed.length)return null;
  if(unresolvedActions(source).length)fail('CONTINUATION_STAGE_ACTION_UNRESOLVED');

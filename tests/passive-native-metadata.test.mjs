@@ -30,3 +30,35 @@ test('same defaults on non-target model are not adopted',()=>{const a=structured
 test('registered defaults restore exactly, retain strict raw archive proof and canonical comparison',()=>{const restore=managerViewRestorations(after,before,known);assert.equal(restore.length,13);assert.equal(preserveArchive(after,before,{modelViewChanges:restore}).status,'matched');assert.equal(passivePresentationFingerprint(after,known).sha256,passivePresentationFingerprint(before,known).sha256);const d=structuredClone(f.after);d.rows=d.rows.filter(r=>r.type!=='NET');assert.equal(managerViewRestorations(after,archive([d]),known).length,1);assert.equal(passivePresentationFingerprint(archive([d]),known).sha256,passivePresentationFingerprint(before,known).sha256);});
 test('non-exact restoration and forged registration fail closed',()=>{const d=structuredClone(f.after);d.rows.find(r=>r.type==='NET').body.specialColor='#ffffff';assert.equal(managerViewRestorations(after,archive([d]),known).length,0);assert.equal(passivePresentationFingerprint(archive([d]),known).status,'mismatch');const forged=structuredClone(known);forged[0].after.specialColor='#ffffff';assert.equal(passivePresentationFingerprint(after,forged).status,'mismatch');assert.equal(passivePresentationFingerprint(archive([]),known).status,'mismatch');});
 test('old two preview-filter forms and exact restoration remain supported',()=>{const a=structuredClone(f.before);a.rows.push({type:'PRIMITIVE',id:'["PRIMITIVE","ALL"]',body:{layerId:0,display:true,color:null}});const b=structuredClone(a);b.rows.at(-1).body={layerId:56,display:false,color:null};b.rows.push({type:'PRIMITIVE',id:'["PRIMITIVE","PROPERTY"]',body:{layerId:0,display:false,color:null}});const x=archive([a]),y=archive([b]),changes=managerViewChanges(x,y,[uuid]);assert.equal(changes.length,2);assert.equal(preserveArchive(x,y,{modelViewChanges:changes}).status,'matched');assert.equal(managerViewRestorations(y,x,changes).length,2);assert.equal(passivePresentationFingerprint(x,changes).sha256,passivePresentationFingerprint(y,changes).sha256);});
+function layeredPreview(){
+ const d=structuredClone(f.after);
+ d.rows=d.rows.filter(r=>r.id!=='["PRIMITIVE","ALL"]');
+ for(const r of d.rows.filter(r=>r.type==='PRIMITIVE'&&r.body.layerId===0)){
+  r.id=JSON.stringify([...JSON.parse(r.id),0]);delete r.body.layerId;
+ }
+ for(const layer of [0,48,49,50,51,53,56])d.rows.push({type:'PRIMITIVE',id:JSON.stringify(['PRIMITIVE','ALL',layer]),body:{display:layer===0,color:null}});
+ return d;
+}
+test('complete source-bound 4.1.128 preview and exact reverse preserve canonical geometry',()=>{
+ const data=archive([layeredPreview()]),delta=managerViewChanges(before,data,[uuid]);
+ assert.equal(delta.length,19);assert.equal(check(data).status,'matched');
+ assert.ok(delta.every(p=>p.qualification==='native-footprint-defaults-v4.1.128'));
+ assert.equal(managerViewRestorations(data,before,delta).length,19);
+ assert.equal(passivePresentationFingerprint(before,delta).sha256,passivePresentationFingerprint(data,delta).sha256);
+});
+for(const [name,mutate] of Object.entries({
+ partial:d=>d.rows.pop(),
+ 'unknown layer':d=>d.rows.at(-1).id='["PRIMITIVE","ALL",1]',
+ 'display extra field':d=>d.rows.at(-1).body.hidden=true,
+ 'real net':d=>d.rows.find(r=>r.type==='NET').id='["NET","GND"]',
+ 'pad shift':d=>d.rows.find(r=>r.type==='PAD').body.centerX=12345,
+ 'duplicate':d=>d.rows.push(d.rows.at(-1)),
+ 'mixed variant':d=>d.rows.push(f.after.rows.find(r=>r.id==='["PRIMITIVE","DRC"]')),
+ 'net property':d=>d.rows.find(r=>r.type==='NET').body.retLine=false,
+})){
+ test('4.1.128 reject '+name,()=>{
+  const changed=layeredPreview();mutate(changed);const data=archive([changed]);
+  assert.equal(managerViewChanges(before,data,[uuid]).length,0);assert.equal(check(data).status,'mismatch');
+  assert.equal(passivePresentationFingerprint(data,managerViewChanges(before,archive([layeredPreview()]),[uuid])).status,'mismatch');
+ });
+}

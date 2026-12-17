@@ -3,11 +3,15 @@ name: jlc-eda-project
 description: 使用嘉立创EDA专业版读取工程、核实器件和引脚、绘制原理图、同步PCB及保存交付。支持低压单板、多页增量、常规两脚阻容及保留既有铜线的局部布线、变宽出线和普通贯通过孔。
 ---
 
-# 嘉立创 EDA 工程助手
+# CopperBrief · 嘉立创 EDA 工程助手
 
 用户给工程路径、参数和连接意图；助手负责实际库查找、内部身份、位置/朝向和局部路径。不要让用户提供UUID、会话ID、脚本或逐根画线。沿用户已授权范围连续执行；范围不清时先读取，再只询问影响设计的缺失条件。
 
 ## 先选择工作流程
+
+- 用户描述新板用途时，先整理功能、空间上限、供电与负载、接口和固定边。对于已支持的双层低压板，具备本地命令权限时可按[首次设计指南](../../docs/first-board.md)从示例生成独立需求文件，执行 `./jlc-eda design-board board.json`。先用 `action=plan`，报告接线、预算和缺失输入。该命令独立于 MCP 工具。用户授权生成工程且模板、目标目录与依赖已核实时才进入对应写入阶段。仅有试算结果时不得报告已交付原生工程或制造资料。
+
+- 读新板先用 jlc_eda_read_board_snapshot 核对身份、真实端点、规则、板框与锁定。双层无铜样板可将 snapshotPath 交给 jlc_eda_preview_placement。根据快照中的 key 和 padId 绑定 locks、ports 与 distances，板框左上角、固定点、禁放框、净距用 mm，Y 向上。缺板框时要有用户或工程明确的尺寸。对插拔方向、外壳和资料缺口标注待核。仅给出离线预览，报告真实试布范围及限制，切勿把试算当成已经写入或全板通过。
 
 - 检查已有工程时，先用 doctor 和 open_project 打开隔离读取副本。按 inspect_project 返回的板与图页调用 read_document 或 read_connectivity，结束后用 close_session 回收自有读取会话。read_pcb_routing 需要已绑定的任务工作目录和 PCB 身份。
 - 新小型原理图/首次PCB同步：create_work_project 或 derive_work_project → draw_schematic → verify/preview → sync_pcb → 原生复核 → verify → 布局/规则/局部或受限路由 → finish_work_project。已同步板可显式读取官方布局候选并在同一板框下采用约束位置；具体边界见 [日常使用与状态处理](references/usage.md)。
@@ -16,7 +20,17 @@ description: 使用嘉立创EDA专业版读取工程、核实器件和引脚、�
 - 单脚测试点：schematic_eco，默认 single_point 模式，沿已验收P4-D流程。
 - 已验收的布局可用 schematic_eco 的 add_page 模式继续增页。可将旧图页已登记的待接引脚接到新增页，并为新增贴片件指定底面。在独立副本上核实每张既有图页、跨页网表、新器件和原有铜线，并从磁盘重开复核。步骤见[日常使用](references/usage.md)。
 - 常规两脚R/C新增或兼容换料/改接：schematic_eco，mode=passives；详见 [阻容增量操作](references/passives.md)。
-- 制造交付：从最终成品 export_manufacturing，一次新导出；未知导出仅复核已捕获文件，不重新导出充数。
+- 制造交付：从最终成品 export_manufacturing，一次新导出；遇到校验差异，使用原 requestId 和输出目录执行 verify，保留首次捕获的文件。支持单板多图页和双面贴装，分别核对器件库身份、封装、面别、旋转和参考焊盘，双面装配和机械工艺按制造报告复核。
+
+- 同一份已验收制造文件需要核对工艺时，调用 export_manufacturing 的 review_dfm 阶段。使用原请求、工程与输出目录，读取同级 -dfm 下的报告和问题坐标。准备几何运行环境见[制造与常见停点](references/usage.md)。
+
+## 新板自动避让位号
+
+收到双层小板的布局、布线或成板任务时，在每次正式导出后调用同请求的 `export_manufacturing`、`phase=review_dfm`。该步骤自动根据本次板框、实体、位号外框、丝印和阻焊开窗生成 `silkPlan`。若有指定锁定位号、间距或搜索半径，使用 `phase=plan_silk`，通过 `silk.locked`、`silk.gap`、`silk.radius` 传入毫米约束。先核实任务允许整理位号。
+
+若遇到 `SILK_LABEL_LAYER_MISSING`，旧包缺少原生文字层。在已授权的制造复核任务中，从同一份已核实的源文件另用新目录、新请求导出，再对新包执行一次 `review_dfm`。旧包只读保留。若重导仍缺字段、当前源摘要不同或新包未通过检查，报告原因并停止自动整理。禁止直接从器件面别推断位号层。
+
+当前限 1～30 件、双层、全顶面、每件一个可见正交位号。若 `silkPlan.status=ok` 且有 `changes`，用 `incremental_pcb` 从已关闭源工程和对应完成记录新建副本，原样传递 `changes` 依次 plan、apply、verify、finish。不得改动绑定、原位姿、铜、字号或方向。对最终副本独立重开、导出并复核实际 Gerber、NC、原铜及全部连接。再次规划应无动作。固定图形、过近但未压窗的印刷项、装配和 3D 分开报告。受阻或仍有冲突则保留上个有效版本，禁止用隐藏或缩小位号消除问题。
 
 ## 当前共同边界
 

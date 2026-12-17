@@ -1,9 +1,9 @@
 {
-  "name": "codex-jlc-eda",
-  "version": "0.11.0-dev.a31-r4",
+  "name": "copperbrief",
+  "version": "0.12.0-alpha.1",
   "private": true,
   "type": "module",
-  "description": "Local JLCEDA Pro workflows for isolated schematic/PCB work, verified passive ECO and manufacturing delivery.",
+  "description": "Turn a low-voltage PCB brief into an editable JLCEDA Pro project and fabrication files with your AI agent. Local CLI and MCP for two-layer DIY boards.",
   "engines": {
     "node": ">=20"
   },
@@ -17,16 +17,18 @@
     "test:protocol": "node scripts/verify-package.mjs .",
     "package": "node scripts/package.mjs",
     "check": "node scripts/build.mjs && node scripts/test.mjs offline && node scripts/verify-package.mjs . && node scripts/package.mjs",
-    "prepackage": "node scripts/build.mjs"
+    "prepackage": "node scripts/build.mjs",
+    "test:dfm": "uv run --offline --python 3.12 --with gerbonara==1.6.3 --with shapely==2.2.0 python -B tests/manufacturing_dfm_test.py"
   },
   "devDependencies": {
-    "@modelcontextprotocol/sdk": "1.31.0",
+    "@modelcontextprotocol/sdk": "1.32.2",
     "esbuild": "0.28.2",
     "fflate": "0.8.3",
     "gerber-parser": "4.2.7",
     "gerber-to-svg": "4.2.8",
-    "zod": "3.25.76",
+    "zod": "4.6.7",
     "zod-to-json-schema": "3.25.2"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "repository": "github:aning0922/copperbrief"
 }

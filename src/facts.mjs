@@ -131,10 +131,27 @@ export function compareAssignments(netlist, schematicDocuments, pcb) {
       mismatches.push({ code: 'UNNUMBERED_CONNECTED_PAD', uniqueId: c.uniqueId, padId: pad.id, net: pad.net });
   }
   const ids = new Set(netlist.components.map(c => c.uniqueId));
-  for (const [uniqueId] of groups) if (!ids.has(uniqueId)) issues.push({ code: 'SYMBOL_NOT_IN_NETLIST', uniqueId });
+  const assemblyOnly=[];
+  for (const [uniqueId,symbols] of groups) if (!ids.has(uniqueId)) {
+    const [s]=symbols;
+    // A non-PCB part can be absent from the generated transfer netlist.
+    // Require an explicit native exclusion AND individual no-connect flags,
+    // never infer intent from empty net names alone.
+    if(pcb&&symbols.length===1&&s.addIntoPcb===false&&s.device?.uuid&&s.designator&&
+       s.supplierId&&s.manufacturerPart&&s.footprint?.uuid&&s.pins.length&&
+       new Set(s.pins.map(p=>p.number)).size===s.pins.length&&
+       s.pins.every(p=>p.number&&p.noConnected===true&&!p.net)&&!pcbById.has(uniqueId)&&
+       !pcb.components.some(c=>c.designator===s.designator)&&
+       !netlist.components.some(c=>c.designator===s.designator)){
+      assemblyOnly.push({uniqueId,designator:s.designator,device:s.device.uuid,footprint:s.footprint.uuid,
+        supplier:s.supplierId,manufacturer:s.manufacturerPart,addIntoPcb:false,
+        pinNumbers:s.pins.map(p=>p.number).sort(),allNoConnect:true,bomVerified:false});
+    }else issues.push({code:'SYMBOL_NOT_IN_NETLIST',uniqueId});
+  }
   for (const [uniqueId] of pcbById) if (!ids.has(uniqueId)) mismatches.push({ code: 'PCB_COMPONENT_NOT_IN_NETLIST', uniqueId });
   return { status: issues.length ? 'unknown' : mismatches.length ? 'mismatch'
       : !netlist.counts.pins ? 'empty' : pcb ? 'matched' : 'schematic_checked',
+    ...(assemblyOnly.length?{assemblyOnly}:{}),
     matchedPinAssignments: matched.length, matched, mismatches, issues,
     multiUnitComponents: [...groups].filter(([,v]) => v.length > 1).map(([uniqueId,v]) => ({ uniqueId,
       designators: [...new Set(v.map(c => c.designator))], symbolInstances: v.length, subPartNames: v.map(c => c.subPartName ?? null) })),

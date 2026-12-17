@@ -1,10 +1,12 @@
 # Contributing / 贡献指南
 
-感谢帮助核对可复现性和边界。This developer preview values reproducible evidence and clearly bounded changes.
+A useful first contribution is a small, synthetic design brief that exposes a planning error. Start with a copy of [filter.json](examples/design-board/filter.json), change one constraint and describe the expected calculation. For fixes, include a regression test and the command that exercises it. Label results as offline, editor, or hardware observations.
+
+欢迎从一份最小试算需求开始。修改一个约束，说明期望结果，修复时附回归测试。
 
 ## 开始前 / Before you change anything
 
-- 阅读 [README](README.md) / [English README](README.en.md) 和 [SECURITY](SECURITY.md)。普通问题使用 Issue 模板；漏洞细节走私密渠道，未配置时不公开载荷或凭据。
+- 阅读 [English README](README.md) / [中文说明](README.zh-CN.md) 和 [SECURITY](SECURITY.md)。普通问题使用 Issue 模板；漏洞细节走私密渠道，未配置时不公开载荷或凭据。
 - Keep changes focused. Do not introduce arbitrary native JavaScript escape hatches, weaken verification, edit journals to manufacture completion, or label mocked tests as real-editor results.
 - 模型、原生工程、截图、制造数据与日志可能包含第三方内容或隐私。只提交有分发权且已脱敏的最小材料；不要上传真实项目来“帮助调试”。Only contribute materials you may distribute.
 - 自有贡献沿用 MIT；保留第三方版权与许可，不把外部代码重新授予 MIT。Disclose the origin and license of copied or adapted code.
@@ -15,7 +17,7 @@
 
 ```sh
 PROJECT_ROOT="$(pwd -P)"
-node -e 'const p=require("./package.json"); if(p.name!=="codex-jlc-eda") process.exit(1)'
+node -e 'const p=require("./package.json"); if(p.name!=="copperbrief") process.exit(1)'
 npm --prefix "$PROJECT_ROOT" ci --ignore-scripts --no-audit --no-fund
 npm --prefix "$PROJECT_ROOT" test
 npm --prefix "$PROJECT_ROOT" run test:protocol
@@ -34,4 +36,4 @@ node scripts/check-docs.mjs
 
 中英文README的版本、命令和事实应一致；更新相关文档相对链接。Add new public files to `release-files.json` after reviewing their contents. Never overwrite a previously reviewed release directory with different bytes under the same version.
 
-提交作者、维护者及私密安全渠道由发布者确认。The project is not affiliated with JLCEDA or OpenAI. 每次提交的远端检查结果见 [GitHub Actions](https://github.com/aning0922/codex-jlc-eda/actions)。
+提交作者、维护者及私密安全渠道由发布者确认。The project is not affiliated with JLCEDA or OpenAI. 每次提交的远端检查结果见 [GitHub Actions](https://github.com/aning0922/copperbrief/actions)。

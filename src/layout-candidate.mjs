@@ -9,6 +9,15 @@ import {capturePlacementArchives,comparePlacementArchives} from './placement-evi
 const same=(a,b)=>fingerprint(a)===fingerprint(b);
 const sameArchives=(a,b)=>same(a.pcb,b.pcb)&&same(a.schematic,b.schematic);
 const onlyMechanics=(native,board)=>board.status==='matched'&&native.objects.every(x=>x.layer===11||board.mountingHoles?.some(h=>h.primitiveId===x.primitiveId));
+// Offer a new read-only plan, never convert a manual write into an adjustment.
+export function existingLayoutAdvice(baseline,native,plan){
+ if(!baseline)return null;
+ const bound=verifyBoard(baseline.plan,native,baseline.outline);
+ const canPlan=bound.status==='matched'&&same(plan.board,baseline.plan.board)&&onlyMechanics(native,bound);
+ return {status:'unsupported',code:'LAYOUT_REQUIRES_SYNCHRONIZED_UNROUTED_EMPTY_ARTWORK',mutationRequested:false,native,
+  ...(canPlan?{suggestedStrategy:'adjust',nextAction:'本任务已建板框，尚未布线。保留当前工作副本和板框，用完整位置表以 strategy=adjust、phase=plan 发起新计划。核对成功后再应用并复验，无需重建工程。'}:
+   {nextAction:'已有板框。请先核对已记录的板框、层数和现有铜线。首次摆件流程不能覆盖已有设计。'})};
+}
 const document=(a,p)=>a.jlc_eda_read_document({...p,documentUuid:p.pcbDocumentUuid,kind:'pcb',includePins:true,includeGeometry:true,limit:MAX_BOARD_COMPONENTS});
 export async function controlledLayout(a,p,ctx){
  const {r,dir}=ctx;r.pcbActions??={};const key='layout/'+p.requestId,hash=fingerprint({layout:p.layout,strategy:p.strategy}),old=r.pcbActions[key];

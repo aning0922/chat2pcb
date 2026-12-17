@@ -9,6 +9,15 @@ export const exactReplacementAngle=(a,b)=>[a,b].every(v=>typeof v==='number'&&Nu
 export function restoredPassiveComponent(target,actual){const expected={...target.componentBefore,locked:target.locked};if(exactReplacementAngle(expected.angle,actual?.angle))expected.angle=actual.angle;return expected;}
 const canonical=x=>Array.isArray(x)?x.map(canonical):x&&typeof x==='object'?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canonical(x[k])])):x;
 const jsonEqual=(a,b)=>{try{return fingerprint(canonical(JSON.parse(a)))===fingerprint(canonical(JSON.parse(b)));}catch{return false;}};
+// Importing a preserved package in 4.1.128 can materialize an empty list
+// of alternate footprints. The actual singular Footprint is always checked.
+export function emptyFootprintList({previous,value,retained,schematic,pcb}){
+ if(Object.hasOwn(previous,'Footprints')||value!==''||typeof retained!=='string'||!retained)return false;
+ const unique=(rows,k)=>rows.filter(x=>x.key===k).length===1&&rows.find(x=>x.key===k);
+ const fp=unique(schematic,'Footprints'),symbols=unique(schematic,'Symbols');
+ return [fp,symbols].every(a=>a?.value===null&&a.keyVisible===false&&a.valueVisible===false)&&
+  unique(schematic,'Footprint')?.value===retained&&unique(pcb,'Footprint')?.value===retained;
+}
 export function preservedPassivePcb(record,state,data,{includeLocal=false}={}){
  const sources=archiveSources(record.baseline.data),current=archiveSources(data),old=sources.get(record.pcbDocumentUuid).rows,now=current.get(record.pcbDocumentUuid).rows,docs=nativeModelRecords(data),edits=[],mappings=[],tombstones=[],targets=[],issues=[];
  const map=(type,oldId,newId)=>{if(oldId!==newId)mappings.push({uuid:record.pcbDocumentUuid,type,oldId,newId});};
@@ -21,7 +30,14 @@ export function preservedPassivePcb(record,state,data,{includeLocal=false}={}){
   const attrs={...source.body.attrs},oldDevice=old.find(r=>r.header.type==='ATTR'&&r.body.parentId===oldId&&r.body.key==='Device')?.body.value,alternatives=JSON.parse(attrs.Devices??'[]');
   if(!alternatives.some(v=>v.uuid===oldDevice))alternatives.push({name:t.oldPcb.manufacturerPart,source:'',uuid:oldDevice});
   const expectedMetadata={DeviceName:JSON.stringify({name:t.model.part.manufacturerPart,source:'',uuid:deviceId}),Devices:JSON.stringify(alternatives)};
-  for(const[k,v]of Object.entries(actual.body.attrs??{}))if(JSON.stringify(v)!==JSON.stringify(attrs[k])){if(expectedMetadata[k]!==undefined&&jsonEqual(v,expectedMetadata[k]))attrs[k]=v;else if(values[k]!==undefined&&String(v)===String(values[k]))attrs[k]=v;else issues.push({code:'PASSIVE_PCB_METADATA_OUTSIDE_CANDIDATE',ref:t.input.designator,key:k});}
+  if(Object.hasOwn(actual.body.attrs??{},'Footprints')&&!Object.hasOwn(attrs,'Footprints')&&
+     state.afterSchematic?.schematicData&&proof?.status==='matched'&&t.oldPcb.footprint.uuid===t.oldSchematic.footprint.uuid){
+   const page=archiveSources(state.afterSchematic.schematicData).get(record.schematicPageUuid);
+   const rows=(items,id)=>items.filter(r=>r.header.type==='ATTR'&&r.body.parentId===id).map(r=>r.body);
+   if(page&&emptyFootprintList({previous:attrs,value:actual.body.attrs.Footprints,retained:t.oldPcb.footprint.uuid,
+     schematic:rows(page.rows,t.oldSchematic.id),pcb:rows(now,newId)}))attrs.Footprints='';
+  }
+  for(const[k,v]of Object.entries(actual.body.attrs??{}))if(JSON.stringify(v)!==JSON.stringify(attrs[k])){if(expectedMetadata[k]!==undefined&&jsonEqual(v,expectedMetadata[k]))attrs[k]=v;else if(k!=='Footprints'&&values[k]!==undefined&&String(v)===String(values[k]))attrs[k]=v;else issues.push({code:'PASSIVE_PCB_METADATA_OUTSIDE_CANDIDATE',ref:t.input.designator,key:k});}
   const pinSwapInfo=Object.fromEntries(Object.entries(source.body.pinSwapInfo??{}).map(([k,v])=>[k.startsWith(oldId)?newId+k.slice(oldId.length):k,v]));
   // Observed native replacement creates an unlocked target; completion restores
   // the original lock. Only the declared target can use the exact equivalent

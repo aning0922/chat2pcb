@@ -39,3 +39,18 @@ test('lock restoration permits only exact target angle reserialization and requi
  const original={angle:-90,x:1,y:2,locked:false},t={componentBefore:original,locked:true},a=[head('pcb','PCB'),row('COMPONENT','c',original)];
  for(const [body,ok]of [[{...original,angle:270,locked:true},true],[{...original,angle:270},false],[{...original,angle:270,locked:true,x:2},false],[{...original,angle:90,locked:true},false],[{...original,angle:270.00000001,locked:true},false]]){const edit={type:'COMPONENT',id:'c',after:restoredPassiveComponent(t,body)};assert.equal(preserveArchive(archive([a]),archive([[a[0],row('COMPONENT','c',body)]]),{mainUuid:'pcb',edits:[edit]}).status,ok?'matched':'mismatch');}
 });
+
+import {emptyFootprintList} from '../src/passive-pcb-replacement.mjs';
+test('native import may initialize only a hidden, empty alternative list for the retained footprint',()=>{
+ const fp={key:'Footprint',value:'fp'},hidden={value:null,keyVisible:false,valueVisible:false};
+ const input={previous:{},value:'',retained:'fp',schematic:[fp,{key:'Footprints',...hidden},{key:'Symbols',...hidden}],pcb:[fp]};
+ assert.equal(emptyFootprintList(input),true);
+ for(const modify of [
+  a=>a.previous.Footprints='previous',a=>a.value=null,a=>a.value='[]',a=>a.value='different',
+  a=>a.pcb=[],a=>a.pcb.push(fp),a=>a.pcb=[{...fp,value:'other'}],a=>a.schematic[1].valueVisible=true,
+  a=>a.schematic[1].value='other',a=>a.schematic.pop(),a=>a.schematic.push({...hidden,key:'Footprints'}),
+  a=>a.schematic[0]={...fp,value:'different'},a=>a.retained=''
+ ]){
+  const sample=structuredClone(input);modify(sample);assert.equal(emptyFootprintList(sample),false);
+ }
+});

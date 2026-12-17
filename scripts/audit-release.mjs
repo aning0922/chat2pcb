@@ -4,7 +4,7 @@ const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const allow=JSON.parse(await readFile(path.join(root,'release-files.json')));
 const patterns=[['personal-home',new RegExp('/'+'Users/[^/\\s]+/|/'+'home/[^/\\s]+/')],['private-project',new RegExp('咖啡'+'机项目|EDA 插件 '+'验证')],['credential',new RegExp('-----BEGIN '+'.*PRIVATE'+' KEY-----|gh[pousr]_'+'[A-Za-z0-9]{30,}|sk-'+'[A-Za-z0-9]{32,}|AKIA'+'[A-Z0-9]{16}')],['private-link',new RegExp('codex'+':\\/\\/|chatgpt'+'.com/c/')]];
 const findings=[];
-for(const name of new Set([...allow.source,...allow.runtime])){
+for(const name of new Set([...allow.source,...allow.runtimeRoot,...allow.runtime])){
  const file=path.resolve(root,name);if(!file.startsWith(root+path.sep))throw Error('Outside package root');
  const s=await lstat(file);if(!s.isFile()||s.isSymbolicLink())throw Error('Unsafe file: '+name);
  const b=await readFile(file);if(b.includes(0))findings.push({path:name,kind:'binary'});

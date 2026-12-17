@@ -28,3 +28,24 @@ export function planPassive(input,before,candidates,sourceJournal){
  for(const t of targets.filter(t=>t.action==='add'))for(const p of t.projectedPins){const [_,w,h]=p.padShape,vertical=p.rotation%180!==0,halfX=(vertical?h:w)/2,halfY=(vertical?w:h)/2,b=local.board;if(p.x-halfX<b.x+.3/.0254||p.x+halfX>b.x+b.width-.3/.0254||p.y-halfY<b.y-b.height+.3/.0254||p.y+halfY>b.y-.3/.0254)bad('PASSIVE_PAD_OUTSIDE_BOARD');}
  return {input,targets,localPlan:local,preserveSource:true,qualification:'Actual two-pin R/C model, all pin assignments, orthogonal pose and full current copper/rule preflight. Native import/save/full readback still mandatory.'};
 }
+
+// A compatible PCB footprint does not imply a compatible schematic symbol.
+// The native page reader and the library symbol both use 10 mil coordinates.
+// Pin separation survives translation, reflection and orthogonal rotation.
+export function replacementReview(plan){
+ const span=pins=>{
+  if(pins?.length!==2||new Set(pins.map(p=>p.number)).size!==2||
+    !pins.every(p=>['1','2'].includes(p.number)&&Number.isFinite(p.x)&&Number.isFinite(p.y)))return null;
+  const length=Math.hypot(pins[1].x-pins[0].x,pins[1].y-pins[0].y);
+  return Number.isFinite(length)&&length>0?Number((length*.254).toFixed(6)):null;
+ };
+ return (plan?.targets??[]).filter(t=>t.action==='modify').map(t=>{
+  const originalPinSpanMm=span(t.oldSchematic?.pins),candidatePinSpanMm=span(t.model.pins);
+  const pinSpan=originalPinSpanMm===null||candidatePinSpanMm===null?'unknown':
+   originalPinSpanMm===candidatePinSpanMm?'same':'different';
+  return {designator:t.input.designator,from:t.oldSchematic?.supplierId??null,to:t.model.part.supplierId,
+   manufacturerPart:t.model.part.manufacturerPart,value:t.model.value,originalPinSpanMm,candidatePinSpanMm,pinSpan,
+   method:'native_device_picker',keepCurrentSymbol:true,keepCurrentFootprint:true,keepDesignatorAndUniqueId:true,
+   reason:pinSpan==='different'?'SYMBOL_PIN_SPAN_CHANGED':'RETAINED_SYMBOL_AND_ARCHIVE_REQUIRED'};
+ });
+}

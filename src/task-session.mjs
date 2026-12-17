@@ -30,6 +30,8 @@ export async function ensureTaskContext(a,dir,r,{allowOpen=true,renderMode:reque
  const hidden=renderMode==='headless';
  if(session){
   if((r.renderMode||requested) && session.headless!==hidden)return problem('TASK_RENDER_MODE_UNCONFIRMED',{path:file,sessionId:session.sessionId});
+  if(session.pathError==='SESSION_PATH_ENCODING_UNVERIFIED'&&a.headlessOnly&&
+     !await a.attestWorkPath?.(r,file))return problem('TASK_ACTIVE_PATH_UNCONFIRMED',{sessionId:session.sessionId,path:file});
   identity=await exactContext(a,session,file);
   if(!identity)return problem('TASK_ACTIVE_PATH_UNCONFIRMED',{sessionId:session.sessionId,path:file});
  }else{
@@ -55,7 +57,13 @@ export async function ensureTaskContext(a,dir,r,{allowOpen=true,renderMode:reque
    if(!v?.sessionId||v.path!==file||v.headless!==hidden||alive.some(x=>x.sessionId===v.sessionId)){r.taskOpenAttempt.state='unknown';await persist(dir,r);return problem('TASK_OPEN_IDENTITY_UNCONFIRMED',{path:file,response:v});}
    r.taskOpenAttempt.state='returned';openedThisCall=true;session={...v,status:'alive'};r.sessionId=v.sessionId;r.openPathConfirmed=true;await persist(dir,r);
    const deadline=Date.now()+15000;
-   do{identity=await exactContext(a,session,file);if(identity)break;await new Promise(resolve=>setTimeout(resolve,300));}while(Date.now()<deadline);
+   let probed=false;
+   do{identity=await exactContext(a,session,file);if(identity)break;
+     if(hidden&&!probed&&a.headlessOnly&&a.attestWorkPath){
+       probed=true;
+       if(await a.attestWorkPath(r,file))identity=await exactContext(a,session,file);
+       if(identity)break;
+     }await new Promise(resolve=>setTimeout(resolve,300));}while(Date.now()<deadline);
    if(!identity)return problem('TASK_OPEN_PATH_UNCONFIRMED',{path:file,sessionId:session.sessionId});
   }
  }
@@ -67,6 +75,7 @@ export async function ensureTaskContext(a,dir,r,{allowOpen=true,renderMode:reque
  let project;
  for(let i=0;i<5;i++){project=await a.jlc_eda_inspect_project({sessionId:session.sessionId,waitForReady:true});if(!['NO_CURRENT_PROJECT','PROJECT_TREE_NOT_READY_OR_EMPTY'].includes(project.code))break;if(i<4)await new Promise(resolve=>setTimeout(resolve,300));}
  if(project.status!=='ok'){await persist(dir,r);return {...project,code:project.code??'TASK_DOCUMENT_NOT_READY',target:{path:file,sessionId:session.sessionId},openedAgain:false};}
+ if(identity?.projectUuid&&identity.projectUuid!==project.project.uuid)return problem('TASK_ACTIVE_PROJECT_MISMATCH',{project});
  if(mustMatchProject&&r.projectUuid!==project.project.uuid)return problem('TASK_ACTIVE_PROJECT_MISMATCH',{project});
  const expected=[['schematicPageUuid','Schematic Page'],['schematicUuid','Schematic'],['pcbDocumentUuid','PCB']];
  if(expected.some(([key,type])=>r[key]&&project.documents.filter(x=>x.uuid===r[key]&&x.itemType===type).length!==1))return problem('TASK_DOCUMENT_IDENTITY_CHANGED',{project});

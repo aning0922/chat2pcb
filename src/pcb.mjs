@@ -1,5 +1,6 @@
+import {bindSynchronizedPads} from './sync-checkpoint.mjs';
 import{parseNativeSource}from'./native-records.mjs';
-import {z} from 'zod';
+import {z} from 'zod/v3';
 import {equivalentAngle} from './angles.mjs';
 import {isOwnedFootprintVia} from './footprint-vias.mjs';
 import {mkdir,realpath,copyFile,readFile,writeFile} from 'node:fs/promises';
@@ -278,6 +279,15 @@ export const pcbWorkflow={
   if(!path.isAbsolute(p.outputDirectory)||!path.isAbsolute(p.sourcePath))fail('ABSOLUTE_PATH_REQUIRED');
   const known=await load(p.outputDirectory).catch(()=>null);if(p.phase==='recover'&&!known)fail('DERIVE_RECOVERY_NO_RECORDED_REQUEST');if(known)checkRenderMode(known,p.renderMode);
   const source=await realpath(p.sourcePath);if(!/\.eprj2$/i.test(source))fail('WORK_FORMAT_UNSUPPORTED',undefined,'unsupported');
+  if(!known&&p.sourcePcbState==='synchronized_unrouted'){
+   if(!p.sourceCheckpointPath||!path.isAbsolute(p.sourceCheckpointPath))
+    fail('DERIVE_SYNC_CHECKPOINT_REQUIRED','Read the source only. Supply its matching synchronization checkpoint before deriving.','needs_input');
+   const prior=await readFile(p.sourceCheckpointPath,'utf8').then(JSON.parse).catch(()=>null);
+   if(prior?.kind!=='task_work_project'||typeof prior.path!=='string'||await realpath(prior.path).catch(()=>null)!==source||
+      !prior.pcbSyncBaseline?.after||fingerprint(prior.circuit)!==fingerprint(p.circuit)||
+      Object.values(prior.pcbSyncActions??{}).some(x=>x.state!=='completed'))
+    fail('DERIVE_SYNC_CHECKPOINT_UNCERTAIN','Read the source only. The supplied checkpoint cannot bind this source and circuit.','needs_input');
+  }
   let r;
   try{await mkdir(p.outputDirectory);}catch(e){if(e.code!=='EEXIST')throw e;
    r=await load(p.outputDirectory).catch(()=>null);
@@ -364,7 +374,14 @@ export const pcbWorkflow={
      pad.x=p.nativeX;pad.padShape=p.nativeShape;
     }
    }
-   if(actual.status!=='ok'||actual.comparison?.status!=='matched'||positionDiff(baseline.after,pcbSnapshot(actual.pcbDocument)).length||fingerprint(baseline.after.components.map(x=>[x.uniqueId,x.id,x.device?.uuid,x.footprint?.uuid,x.pins.map(p=>Object.fromEntries(['id','number','x','y','rotation','net','noConnected','name','pinType','layer','padShape','hole'].map(k=>[k,p[k]])))]))!==fingerprint(pcbSnapshot(actual.pcbDocument).components.map(x=>[x.uniqueId,x.id,x.device?.uuid,x.footprint?.uuid,x.pins.map(p=>Object.fromEntries(['id','number','x','y','rotation','net','noConnected','name','pinType','layer','padShape','hole'].map(k=>[k,p[k]])))])))fail('DERIVE_SYNC_BASELINE_MISMATCH');
+   if(actual.status!=='ok'||actual.comparison?.status!=='matched'||positionDiff(baseline.after,pcbSnapshot(actual.pcbDocument)).length)fail('DERIVE_SYNC_BASELINE_MISMATCH');
+   const bound=bindSynchronizedPads(baseline.after,pcbSnapshot(actual.pcbDocument),history,actual.comparison);
+   if(bound.status!=='matched')fail('DERIVE_SYNC_BASELINE_MISMATCH');
+   if(bound.changes.length||bound.plating.length){
+    r.derivation.roundHoleProjection=bound.changes;
+    r.derivation.platingProjection=bound.plating;
+    baseline={...baseline,after:bound.expected};
+   }
    r.derivation.sourceCheckpoint={path:checkpoint,sha256:digest(bytes),history};
    r.derivation.synchronizedVerification=actual;r.pcbSyncBaseline=baseline;
   }

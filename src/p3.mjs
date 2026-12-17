@@ -1,9 +1,11 @@
 import {MAX_BOARD_COMPONENTS} from './facts.mjs';
-import {z} from 'zod';
+import {z} from 'zod/v3';
 import {connectionsSchema,connectionPrimitives,fanoutContacts} from './pcb-connections.mjs';
+import {moveFanout} from './fanout-move.mjs';
+import {detourTracks} from './trace-detour.mjs';
 import {planeSchema,routePlane,checkFilledClearance,sameStoredFills} from './copper-plane.mjs';
 import {realpath} from 'node:fs/promises';
-import {invalidateRouteObservation,guiParameterCoverage} from './route-state.mjs';
+import {invalidateRouteObservation,guiParameterCoverage,verifiedSplitSource,permittedBridgeLayer,connectsSplitGroups,closedByVerifiedBridge} from './route-state.mjs';
 import {proveFootprintVias,isOwnedFootprintVia,compareMovedFootprintVias} from './footprint-vias.mjs';
 import {pcbBound,pcbSnapshot,positionDiff,recordedPageIds} from './pcb.mjs';
 import {scripts} from './native-scripts.mjs';
@@ -11,19 +13,30 @@ import {persist,load} from './workflow.mjs';
 import {fingerprint,circuitSchema} from './drawing.mjs';
 import {verifyLayoutSnapshot,verifyAddedCopper,criticalPrimitives,criticalRuns,unresolvedActions} from './pcb-validation.mjs';
 import {checkPlannedCopper} from './repair-geometry.mjs';
-import {auditCopper} from './copper.mjs';
+import {auditCopper,boardCopperLayers,compareRefilledGroups} from './copper.mjs';
 import {compareStoredDrc} from './drc-comparison.mjs';
 import {rulesSchema,configureRules,ruleCheckpointEqual} from './rules.mjs';
 import {verifyAcceptedFileRoute,fileCheckBasis,losslessView} from './file-checkpoint.mjs';
 import {verifyRepairCheckpoint,repairScript} from './local-repair.mjs';
 import {layoutSchema,planLayout,checkLayout,toMil} from './layout.mjs';
-import {controlledLayout} from './layout-candidate.mjs';
+import {controlledLayout,existingLayoutAdvice} from './layout-candidate.mjs';
 import {capturePlacementArchives,comparePlacementArchives} from './placement-evidence.mjs';
 import {compareRouteArchives} from './route-archive-evidence.mjs';
 const id=z.string().regex(/^[a-zA-Z0-9_-]{1,128}$/);
-const copperLayer=z.union([z.literal(1),z.literal(2)]),copperSize=z.number().positive().finite();
+const copperLayer=z.union([z.literal(1),z.literal(2),z.literal(15),z.literal(16)]),copperSize=z.number().positive().finite();
+const detourPoint=z.array(z.number().finite()).length(2);
+
+const detourChain=z.object({
+  net:z.string().min(1),originals:z.array(z.string().min(1)).min(1).max(32),
+  points:z.array(detourPoint).min(2).max(40),layers:z.array(copperLayer).min(1).max(39)
+}).strict();
+const detourSchema=z.object({
+  sourceSha256:z.string().regex(/^[a-f0-9]{64}$/),chains:z.array(detourChain).min(1).max(24),
+  via:z.object({diameter:z.number().positive(),holeDiameter:z.number().positive()}).strict()
+}).strict();
+
 const terminal=z.object({uniqueId:id,pin:z.string().min(1)}).strict();
-const criticalPath=z.object({net:z.string().min(1),from:terminal,to:terminal,waypoints:z.array(z.array(z.number().finite()).length(2)).max(30).default([]),
+const copperPath=(to,from=terminal)=>z.object({net:z.string().min(1),from,to,waypoints:z.array(z.array(z.number().finite()).length(2)).max(30).default([]),
  layer:copperLayer.optional(),width:copperSize.optional(),segments:z.array(z.object({layer:copperLayer,width:copperSize}).strict()).min(1).max(31).optional(),
  via:z.object({diameter:copperSize,holeDiameter:copperSize}).strict().optional()}).strict().superRefine((c,ctx)=>{
  const issue=message=>ctx.addIssue({code:'custom',message});
@@ -32,18 +45,26 @@ const criticalPath=z.object({net:z.string().min(1),from:terminal,to:terminal,way
  const changes=c.segments.some((s,i)=>i&&s.layer!==c.segments[i-1].layer);
  if(changes!==!!c.via||c.via&&c.via.diameter<=c.via.holeDiameter)issue('Layer transitions require a plated through via with a positive annular ring.');
 });
+const criticalPath=copperPath(terminal);
+const viaTerminal=z.object({viaAt:z.array(z.number().finite()).length(2),anchor:terminal}).strict();
+const batchTerminal=z.union([terminal,viaTerminal]);
+const batchPath=copperPath(batchTerminal,batchTerminal);
 export const p3Target={sessionId:id,expectedProjectUuid:id,schematicPageUuid:id,schematicUuid:id,pcbDocumentUuid:id,workDirectory:z.string().min(1).max(4096)};
 export const p3Schemas={
  jlc_eda_read_pcb_routing:z.object({...p3Target}).strict(),
  jlc_eda_layout_pcb:z.object({...p3Target,requestId:id,layout:layoutSchema,strategy:z.enum(['manual','auto_candidate','adjust']).default('manual'),phase:z.enum(['plan','apply','verify','retry_rejected']).default('plan')}).strict(),
  jlc_eda_configure_pcb_rules:z.object({...p3Target,requestId:id,rules:rulesSchema,phase:z.enum(['apply','verify','prepare_ui','verify_ui','auto_recover','verify_auto','cleanup']).default('apply'),uiProfileName:z.string().min(1).max(100).optional()}).strict(),
- jlc_eda_route_pcb:z.object({...p3Target,requestId:id,phase:z.enum(['critical','native','prepare_ui','verify','retry_rejected','prepare_restore_undo','plane','rebuild_plane','verify_plane','batch']),plane:planeSchema.optional(),batch:connectionsSchema(criticalPath,terminal).optional(),guiParameterPolicy:z.enum(['require_all','allow_unverified']).default('require_all'),unit:z.enum(['mm','mil']).default('mm'),critical:criticalPath.optional(),routing:z.object({nets:z.array(z.string().min(1)).min(1).max(100),ignoreNets:z.array(z.string()).default([]),layers:z.array(z.union([z.literal(1),z.literal(2)])).min(1).max(2),existingPrimitiveMode:z.literal('keep'),cornerStyle:z.union([z.literal(0),z.literal(1)]),optimization:z.union([z.literal(0),z.literal(1)]),waitMs:z.number().int().min(30000).max(180000)}).strict().optional()}).strict().refine(p=>['plane','rebuild_plane','verify_plane'].includes(p.phase)?!!p.plane&&!p.routing&&!p.critical:!p.plane,'A plane operation requires only its plane parameters.').refine(p=>p.batch?['batch','verify'].includes(p.phase)&&!p.plane&&!p.critical&&!p.routing:p.phase!=='batch','A batch must specify only its connection set.'),
+ jlc_eda_route_pcb:z.object({...p3Target,requestId:id,phase:z.enum(['critical','native','prepare_ui','verify','retry_rejected','prepare_restore_undo','plane','rebuild_plane','verify_plane','batch','move_fanout','verify_fanout_move','plan_detour','detour','verify_detour']),detour:detourSchema.optional(),repairOf:id.optional(),observedJoins:z.array(z.object({created:z.array(id).length(2),actual:id}).strict()).min(1).max(16).optional(),move:z.object({sourceRequestId:id,net:z.string().min(1),from:terminal.optional(),viaId:id.optional(),oldAt:z.array(z.number().finite()).length(2),at:z.array(z.number().finite()).length(2)}).strict().refine(v=>Number(!!v.from)+Number(!!v.viaId)===1,'Choose one source pad or one recorded through via.').optional(),plane:planeSchema.optional(),batch:connectionsSchema(batchPath,terminal).optional(),guiParameterPolicy:z.enum(['require_all','allow_unverified']).default('require_all'),unit:z.enum(['mm','mil']).default('mm'),critical:criticalPath.optional(),routing:z.object({nets:z.array(z.string().min(1)).min(1).max(100),ignoreNets:z.array(z.string()).default([]),layers:z.array(z.union([z.literal(1),z.literal(2)])).min(1).max(2),existingPrimitiveMode:z.literal('keep'),cornerStyle:z.union([z.literal(0),z.literal(1)]),optimization:z.union([z.literal(0),z.literal(1)]),waitMs:z.number().int().min(30000).max(180000)}).strict().optional()}).strict().refine(p=>Boolean(p.detour)===['plan_detour','detour','verify_detour'].includes(p.phase)&&(!p.detour||![p.batch,p.plane,p.critical,p.routing,p.move,p.repairOf,p.observedJoins].some(Boolean)),'Detours require a bound list of original traces and replacement sections.').refine(p=>!p.repairOf||['batch','verify'].includes(p.phase)&&!!p.batch&&!p.batch.fanouts.length&&p.batch.paths.every(q=>permittedBridgeLayer(q,p.batch.refillInnerPlanes?.length?[15,16]:[]))&&(!p.batch.refillInnerPlanes||p.batch.paths.some(q=>(q.segments??[q]).some(s=>s.layer>2))),'A split repair uses outer copper or one explicitly refilled inner layer per path between two existing through vias.').refine(p=>!p.observedJoins||p.phase==='verify'&&!!p.batch,'Observed joins require verification of the original batch.').refine(p=>p.move?['move_fanout','verify_fanout_move'].includes(p.phase)&&!p.batch&&!p.critical&&!p.routing&&!p.plane:!['move_fanout','verify_fanout_move'].includes(p.phase),'A fanout move requires its own recorded copper and new location.').refine(p=>['plane','rebuild_plane','verify_plane'].includes(p.phase)?!!p.plane&&!p.routing&&!p.critical:!p.plane,'A plane operation requires only its plane parameters.').refine(p=>p.batch?['batch','verify'].includes(p.phase)&&!p.plane&&!p.critical&&!p.routing:p.phase!=='batch','A batch must specify only its connection set.'),
  jlc_eda_check_pcb:z.object({...p3Target,circuit:circuitSchema}).strict()
 };
 async function nativeRouting(p){
  const matches=async()=>{const project=await eda.dmt_Project.getCurrentProjectInfo(),doc=await eda.dmt_SelectControl.getCurrentDocumentInfo();return project?.uuid===p.expectedProjectUuid&&doc?.uuid===p.pcbDocumentUuid&&doc?.parentProjectUuid===p.expectedProjectUuid&&doc?.documentType===3&&project?.data?.filter(x=>x.itemType==='Board'&&x.pcb?.uuid===p.pcbDocumentUuid&&x.schematic?.uuid===p.schematicUuid&&x.schematic.page?.some(y=>y.uuid===p.schematicPageUuid)).length===1;};
  if(!await matches())return {status:'failed',code:'P3_TARGET_MISMATCH'};
  const serialize=(x,kind)=>{const r={kind};for(const name of ['PrimitiveId','Net','Layer','StartX','StartY','EndX','EndY','LineWidth','X','Y','Diameter','HoleDiameter','ViaType','PrimitiveLock','Polygon','ArcAngle']){const f=x['getState_'+name];if(typeof f==='function'){let v=f.call(x);if(v&&typeof v==='object'&&typeof v.getSource==='function')v=v.getSource();r[name[0].toLowerCase()+name.slice(1)]=v??null;}}if(kind==='Fill'&&r.layer===12){r.complexPolygon=x.getState_ComplexPolygon()?.getSource();r.fillMode=x.getState_FillMode();}
+ if(kind==='Region'){
+  if(typeof x.getState_RuleType==='function')r.ruleType=x.getState_RuleType()??null;
+  if(typeof x.getState_ComplexPolygon==='function')r.complexPolygon=x.getState_ComplexPolygon()?.getSource()??null;
+ }
  if(kind==='Pour'){
   r.complexPolygon=x.getState_ComplexPolygon().getSource();r.pourFillMethod=x.getState_PourFillMethod();r.preserveSilos=x.getState_PreserveSilos();r.pourName=x.getState_PourName();r.pourPriority=x.getState_PourPriority();
  }
@@ -52,6 +73,37 @@ async function nativeRouting(p){
   r.pourFills=x.getState_PourFills().map(f=>({id:f.id,fill:f.fill,lineWidth:f.lineWidth,path:f.path.getSourceStrictComplex()}));
  }
  return r;};
+ if(p.operation==='drop_owned_detour_lines'){
+  const log=[];
+  for(const expect of p.lines){
+   if(!await matches())return {status:'unknown',code:'DETOUR_TARGET_CHANGED',log};
+   const api=eda.pcb_PrimitiveLine,o=await api.get(expect.primitiveId);
+   if(!o)return {status:'unknown',code:'DETOUR_OWNED_LINE_UNOBSERVED',log};
+   const prior=serialize(o,'Line');
+   if(prior.net!==expect.net||prior.layer!==expect.layer||prior.primitiveLock!==expect.primitiveLock||
+    !['startX','startY','endX','endY','lineWidth'].every(k=>Math.abs(prior[k]-expect[k])<.0001))return {status:'unknown',code:'DETOUR_OWNED_LINE_CHANGED',log};
+   const removed=await api.delete(expect.primitiveId);
+   if(!removed||await api.get(expect.primitiveId))return {status:'unknown',code:'DETOUR_OWNED_LINE_RETIREMENT_UNCONFIRMED',log};
+   log.push(expect.primitiveId);
+  }
+  return {status:await matches()?'ok':'unknown',log};
+ }
+ if(p.operation==='retarget_fanout'||p.operation==='retarget_trace'){
+  const log=[];
+  for(const m of p.moves){
+   if(!await matches())return {status:'unknown',code:'FANOUT_MOVE_TARGET_CHANGED',log};
+   const api=eda['pcb_Primitive'+m.before.kind],id=m.before.primitiveId,fields=m.before.kind==='Via'?['x','y']:p.operation==='retarget_trace'?['startX','startY','endX','endY','layer']:['startX','startY','endX','endY'];
+   const obj=await api.get(id);if(!obj)return {status:'unknown',code:'FANOUT_MOVE_PRIMITIVE_MISSING',log};
+   const value=serialize(obj,m.before.kind),is=target=>value.net===target.net&&value.primitiveId===id&&fields.every(k=>Math.abs(value[k]-target[k])<.0001);
+   if(!is(m.after)){
+    if(!is(m.before))return {status:'unknown',code:'FANOUT_MOVE_PRIMITIVE_CHANGED',log};
+    const changes=Object.fromEntries(fields.filter(k=>m.after[k]!==m.before[k]).map(k=>[k,m.after[k]]));
+    if(!await api.modify(id,changes))return {status:'unknown',code:'FANOUT_MODIFY_UNCONFIRMED',log};
+   }
+   const reread=await api.get(id);if(!reread)return {status:'unknown',code:'FANOUT_READBACK_MISSING',log};log.push(serialize(reread,m.before.kind));
+  }
+  return {status:await matches()?'ok':'unknown',log};
+ }
  if(p.operation==='create_plane'){
   const s=p.plan,api=eda.pcb_PrimitivePour;
   if(typeof api?.create!=='function'||typeof api.rebuildCopperRegionsByLayer!=='function')return {status:'unsupported',code:'PLANE_NATIVE_API_UNAVAILABLE'};
@@ -77,9 +129,38 @@ async function nativeRouting(p){
   }
   return {status:await matches()?'ok':'unknown',log};
  }
+ if(p.operation==='edge_assign'||p.operation==='edge_read'){
+  const d=eda.pcb_Drc;
+  const read=async()=>({rules:await d.getRegionRules(),nets:await d.getNetRules(),pairs:await d.getNetByNetRules()});
+  const before=await read();
+  if(p.operation==='edge_read')return {status:await matches()?'ok':'unknown',...before};
+  if(!await matches()||JSON.stringify(before.rules)!==JSON.stringify(p.before))
+    return {status:'blocked',code:'EDGE_CONSTRAINT_CHANGED'};
+  const applied=await d.overwriteRegionRules(p.after);
+  return {status:await matches()?'ok':'unknown',...await read(),applied};
+ }
+ if(p.operation==='edge_regions'){
+  const api=eda.pcb_PrimitiveRegion,d=eda.pcb_Drc;
+  const existing=await d.getRegionRules(),log=[];
+  if(!Array.isArray(existing)||existing.length||(await api.getAll()).length)return {status:'blocked',code:'EDGE_NOT_EMPTY',existing};
+  for(const [i,c] of p.scope.entries()){
+   if(!await matches())return {status:'unknown',log};
+   const name='PTH_'+(i+1),shape=eda.pcb_MathPolygon.createPolygon(['CIRCLE',c.x,c.y,c.radius]);
+   const item=shape&&await api.create(12,shape,[9],name,0,true);
+   if(!item)return {status:'unknown',code:'REGION_NOT_CREATED',log};
+   log.push({name,primitiveId:item.getState_PrimitiveId(),ruleType:item.getState_RuleType(),polygon:item.getState_ComplexPolygon()?.getSource()});
+  }
+  return {status:await matches()?'ok':'unknown',log,rules:await d.getRegionRules()};
+ }
  if(p.operation==='rules_scoped'||p.operation==='rules_cleanup'){
   const before=await eda.pcb_Drc.getCurrentRuleConfiguration(),profiles=await eda.pcb_Drc.getAllRuleConfigurations(false),defaultProfile=await eda.pcb_Drc.getDefaultRuleConfigurationName()??null;
-  if(JSON.stringify(before)!==JSON.stringify(p.beforeRules)||JSON.stringify(profiles)!==JSON.stringify(p.beforeProfiles)||defaultProfile!==p.beforeDefault)return {status:'failed',code:'PCB_RULE_SCOPE_CHANGED_BEFORE_WRITE',before,profiles,defaultProfile};
+  // The CLI serializes rule objects. Compare their JSON fields, including every
+  // nested value and the order of arrays, independently of object key order.
+  const canonical=v=>JSON.stringify(v,(_,x)=>x&&typeof x==='object'&&!Array.isArray(x)?
+    Object.fromEntries(Object.keys(x).sort().map(k=>[k,x[k]])):x);
+  const same=(x,y)=>canonical(x)===canonical(y);
+  const changes={rules:!same(before,p.beforeRules),profiles:!same(profiles,p.beforeProfiles),default:defaultProfile!==p.beforeDefault};
+  if(changes.rules||changes.profiles||changes.default)return {status:'failed',code:'PCB_RULE_SCOPE_CHANGED_BEFORE_WRITE',before,profiles,defaultProfile,changes};
   if(p.operation==='rules_scoped'){
    const nativeResult=await eda.pcb_Drc.overwriteCurrentRuleConfiguration(p.afterRules.config);
    return {status:await matches()?'ok':'unknown',nativeResult:nativeResult??null,before,after:await eda.pcb_Drc.getCurrentRuleConfiguration(),beforeProfiles:profiles,afterProfiles:await eda.pcb_Drc.getAllRuleConfigurations(false),beforeDefault:defaultProfile,afterDefault:await eda.pcb_Drc.getDefaultRuleConfigurationName()??null,sourceApi:'eda.pcb_Drc.overwriteCurrentRuleConfiguration(config)'};
@@ -87,7 +168,7 @@ async function nativeRouting(p){
   const deleted=[];for(const owned of p.ownedProfiles){
    if(!await matches())return {status:'unknown',code:'PCB_RULE_CLEANUP_TARGET_CHANGED',deleted};
    const current=await eda.pcb_Drc.getAllRuleConfigurations(false),found=current.filter(x=>x.name===owned.name);
-   if(found.length!==1||JSON.stringify(found[0])!==JSON.stringify(owned))return {status:'failed',code:'PCB_OWNED_PROFILE_CHANGED',deleted};
+   if(found.length!==1||!same(found[0],owned))return {status:'failed',code:'PCB_OWNED_PROFILE_CHANGED',deleted};
    deleted.push({name:owned.name,nativeResult:await eda.pcb_Drc.deleteRuleConfiguration(owned.name)});
   }
   return {status:await matches()?'ok':'unknown',deleted,after:await eda.pcb_Drc.getCurrentRuleConfiguration(),afterProfiles:await eda.pcb_Drc.getAllRuleConfigurations(false),afterDefault:await eda.pcb_Drc.getDefaultRuleConfigurationName()??null};
@@ -171,6 +252,7 @@ export const p3Workflow={
   const {dir,r}=await pcbBound(this,p);r.pcbActions??={};const key='layout/'+p.requestId,hash=fingerprint(p.layout),old=r.pcbActions[key];
   if(p.strategy!=='manual'||old?.strategy)return controlledLayout(this,p,{dir,r});
   if(old&&old.hash!==hash)return {status:'failed',code:'REQUEST_CONFLICT'};
+  if(old&&closedByVerifiedBridge(r,key,old))return {status:'repaired',nativeMutationReplayed:false,originalReadbackCode:old.lastReadback.code,repairRequestId:old.repairedBy};
   if(old&&p.phase==='retry_rejected'){
    if(old.retryCount||old.state!=='unknown'||old.nativeResult||old.error?.code!=='EXECUTION_ERROR')return {status:'unknown',code:'LAYOUT_RETRY_REJECTION_NOT_PROVEN'};
    const doc=await readDoc(this,p),native=await rawRead(this,p);
@@ -186,9 +268,13 @@ export const p3Workflow={
    if(result.status==='ok'){old.state='completed';old.after=pcbSnapshot(doc);old.afterNative=native;old.result=result;r.pcbLayoutBaseline={after:old.after,plan:old.plan,outline};await persist(dir,r);}return result;}
 
   if(p.phase==='verify')return {status:'failed',code:'LAYOUT_NO_RECORDED_ACTION'};
-  if(unresolvedActions(r).length>0)return {status:'unknown',code:'PCB_ACTION_UNRESOLVED'};
+  const unresolved=unresolvedActions(r),splitSource=p.repairOf?r.pcbActions['route/'+p.repairOf]:null;
+  if(p.repairOf&&(!verifiedSplitSource(splitSource)||unresolved.length!==1||unresolved[0].key!=='route/'+p.repairOf||r.renderMode!=='headless'))return {status:'unknown',code:'PCB_REPAIR_SOURCE_UNPROVEN'};
+  if(unresolved.length&&!splitSource)return {status:'unknown',code:'PCB_ACTION_UNRESOLVED'};
   const doc=await readDoc(this,p),plan=planLayout(p.layout,doc),beforeNative=await rawRead(this,p);
   if(plan.status!=='ok')return plan;
+  const advice=existingLayoutAdvice(r.pcbLayoutBaseline,beforeNative,plan);
+  if(advice)return advice;
   if(p.phase==='plan')return {status:'ok',plan,before:doc,beforeNative,mutationRequested:false};
   if(!r.pcbSyncBaseline||beforeNative.status!=='ok'||beforeNative.objects.some(x=>!isOwnedFootprintVia(x)))return {status:'unsupported',code:'LAYOUT_REQUIRES_SYNCHRONIZED_UNROUTED_EMPTY_ARTWORK',native:beforeNative};
   const beforeArchives=await capturePlacementArchives(this,p);
@@ -199,8 +285,9 @@ export const p3Workflow={
   if((await load(p.workDirectory)).pcbRepairBaseline)return {status:'unknown',code:'PCB_KNOWN_PARTIAL_RULES_IMMUTABLE',nativeMutationReplayed:false};
   const {dir,r}=await pcbBound(this,p);r.pcbActions??={};const key='rules/'+p.requestId,hash=fingerprint(p.rules),old=r.pcbActions[key];
   if(old&&old.hash!==hash)return {status:'failed',code:'REQUEST_CONFLICT'};
+  if(old&&closedByVerifiedBridge(r,key,old))return {status:'repaired',nativeMutationReplayed:false,originalReadbackCode:old.lastReadback.code,repairRequestId:old.repairedBy};
   if(p.phase==='cleanup')return this.cleanupTaskRules(p,{dir,r,key,old});
-  if(!r.pcbLayoutBaseline?.plan)return {status:'failed',code:'PCB_RULE_LAYOUT_REQUIRED',mutationRequested:false};
+  if(!r.pcbLayoutBaseline?.plan)return {status:'failed',code:'PCB_RULE_LAYOUT_REQUIRED',mutationRequested:false,nextAction:'请先完成 layout_pcb 的 plan、apply 和 verify，核对板框与实际位置，再配置规则。'};
   if(['auto_recover','verify_auto'].includes(p.phase)||old?.autoRecovery||!old&&p.phase==='apply')return this.autoConfigureRules(p,{dir,r,key,old,hash});
   if(p.phase==='prepare_ui'){
    if(!old||old.state!=='unknown'||old.error||!p.uiProfileName||old.nativeResult?.status!=='ok'||old.nativeResult.nativeResult!==undefined||!old.nativeResult.before||!old.nativeResult.after||fingerprint(old.nativeResult.before)!==fingerprint(old.plan.before)||fingerprint(old.nativeResult.after)!==fingerprint(old.plan.before))return {status:'unknown',code:'PCB_RULE_UI_NO_EFFECT_NOT_PROVEN'};
@@ -225,7 +312,9 @@ export const p3Workflow={
   if(old?.uiRecovery&&(p.phase==='apply'||p.phase==='verify'))return this.jlc_eda_configure_pcb_rules({...p,phase:'verify_ui'});
   if(old){const native=await rawRead(this,p),matched=native.status==='ok'&&fingerprint(native.ruleConfiguration??null)===fingerprint(old.plan.after);if(matched){old.state='completed';r.pcbRuleBaseline=old.plan.after;await persist(dir,r);}return {status:matched?'ok':'unknown',matched,nativeMutationReplayed:false,native,plan:old.plan};}
   if(p.phase==='verify')return {status:'failed',code:'PCB_RULE_NO_RECORDED_ACTION'};
-  if(unresolvedActions(r).length>0)return {status:'unknown',code:'PCB_ACTION_UNRESOLVED'};
+  const unresolved=unresolvedActions(r),splitSource=p.repairOf?r.pcbActions['route/'+p.repairOf]:null;
+  if(p.repairOf&&(!verifiedSplitSource(splitSource)||unresolved.length!==1||unresolved[0].key!=='route/'+p.repairOf||r.renderMode!=='headless'))return {status:'unknown',code:'PCB_REPAIR_SOURCE_UNPROVEN'};
+  if(unresolved.length&&!splitSource)return {status:'unknown',code:'PCB_ACTION_UNRESOLVED'};
   const native=await rawRead(this,p),plan=configureRules(native.ruleConfiguration,p.rules);if(plan.status!=='ok')return plan;
   const preflight=await this.invoke(p.sessionId,routingScript({...p,operation:'rules_preflight',beforeRules:plan.before}));if(preflight.status!=='ok')return {...preflight,plan,nativeMutationReplayed:false};
   const action={hash,state:'pending',plan};r.pcbActions[key]=action;await persist(dir,r);
@@ -235,16 +324,20 @@ export const p3Workflow={
   const recorded=await load(p.workDirectory);
   if(recorded.pcbRepairBaseline)return {status:'unknown',code:'PCB_KNOWN_PARTIAL_USE_LOCAL_REPAIR',nativeMutationReplayed:false};
   const pages=recordedPageIds(recorded);if(pages.length>1)p={...p,schematicPageUuids:pages};
-  const key='route/'+p.requestId,hash=fingerprint({critical:p.critical??null,routing:p.routing??null,unit:p.unit,...(p.batch?{batch:p.batch}:{})});let context;
+  const key='route/'+p.requestId,hash=fingerprint({critical:p.critical??null,routing:p.routing??null,unit:p.unit,...(p.batch?{batch:p.batch}:{}),...(p.repairOf?{repairOf:p.repairOf}:{})});let context;
   try{context=await pcbBound(this,p);}catch(e){
    // Binding reads can fail before copper reads. Invalidate only the exact
    // recorded live request, never a different target or a proved closed stage.
    let durable;try{const dir=await realpath(p.workDirectory),r=await load(dir),a=r.pcbActions?.[key];if(r.kind==='task_work_project'&&r.sessionId===p.sessionId&&r.projectUuid===p.expectedProjectUuid&&r.schematicPageUuid===p.schematicPageUuid&&r.schematicUuid===p.schematicUuid&&r.pcbDocumentUuid===p.pcbDocumentUuid&&a?.hash===hash&&['completed','invalidated'].includes(a.state))durable={dir,r,a};}catch{}
    if(durable){const result=invalidateRouteObservation(durable.a,{status:'unknown',code:'PCB_ROUTE_BINDING_READBACK_FAILED',error:{code:e.code??null,message:e.message},nativeMutationReplayed:false});await persist(durable.dir,durable.r);return result;}throw e;
   }
+  if(p.detour)return detourTracks(this,p,context,{readDoc,rawRead,routingScript,repairScript,compareRoutingCheckpoint});
+  if(p.move)return moveFanout(this,p,context,{readDoc,rawRead,routingScript,compareRoutingCheckpoint});
   if(p.plane)return routePlane(this,p,context,{readDoc,rawRead,routingScript,compareRoutingCheckpoint});
   const {dir,r}=context;r.pcbActions??={};const old=r.pcbActions[key];
+  if(old?.moveHistory?.length)return {status:'needs_input',code:'PCB_ROUTE_SUPERSEDED_BY_FANOUT_MOVE',originalRequestId:p.requestId,moves:old.moveHistory,nativeMutationReplayed:false};
   if(old&&old.hash!==hash)return {status:'failed',code:'REQUEST_CONFLICT'};
+  if(old&&closedByVerifiedBridge(r,key,old))return {status:'repaired',nativeMutationReplayed:false,originalReadbackCode:old.lastReadback.code,repairRequestId:old.repairedBy};
   if(p.phase==='prepare_restore_undo'){
    if(!old||old.phase!=='prepare_ui'||old.state!=='unknown'||old.invalidation||old.afterNative||old.uiRestore||old.nativeResult?.code!=='PCB_NATIVE_ROUTING_UI_REQUIRED'||old.lastReadback?.code!=='PCB_ROUTING_NOT_APPLIED_OR_OUTCOME_UNKNOWN')return {status:'unknown',code:'PCB_ROUTE_UNDO_RECOVERY_NOT_ELIGIBLE'};
    const native=await rawRead(this,p),doc=await readDoc(this,p);
@@ -266,14 +359,34 @@ export const p3Workflow={
     if(keep)refilled.push({before:x,after:keep});
    }
    const preserved=before.map(x=>({id:x.primitiveId,kind:x.kind,unchanged:after.some(y=>fingerprint(x)===fingerprint(y)),...(refilled.some(pair=>pair.before===x)?{regenerated:true}:{})}));
-   const added=after.filter(x=>!before.some(y=>y.primitiveId===x.primitiveId));const scope=old.batch?[...old.batch.paths,...old.batch.fanouts].map(q=>q.net):old.routing?.nets??[old.critical?.net],nonTargetChanges=added.filter(x=>!x.net||!scope.includes(x.net)||!(x.kind==='Via'||[1,2].includes(x.layer)));const positions=positionDiff(old.before,pcbSnapshot(doc));
-   const batchExpected=old.batch?connectionPrimitives(old.batch,old.before,p.unit,old.beforeNative):undefined;
-   const addedComparison=verifyAddedCopper(old,added,p.unit,batchExpected),layout=verifyLayoutSnapshot(r.pcbLayoutBaseline.plan,doc,native,r.pcbLayoutBaseline.outline);
+   const added=after.filter(x=>!before.some(y=>y.primitiveId===x.primitiveId));const scope=old.batch?[...old.batch.paths,...old.batch.fanouts].map(q=>q.net):old.routing?.nets??[old.critical?.net],nonTargetChanges=added.filter(x=>!x.net||!scope.includes(x.net)||!(x.kind==='Via'||boardCopperLayers(native.layers).includes(x.layer)));const positions=positionDiff(old.before,pcbSnapshot(doc));
+   const batchExpected=old.batch?connectionPrimitives(old.batch,old.before,p.unit,old.beforeNative,{recordedSnapshot:true}):undefined;
+   const joins=p.observedJoins??old.observedJoins??[];
+   if(old.observedJoins&&fingerprint(joins)!==fingerprint(old.observedJoins))return {status:'failed',code:'PCB_OBSERVED_JOINS_CONFLICT'};
+   const addedComparison=verifyAddedCopper(old,added,p.unit,batchExpected,joins),layout=verifyLayoutSnapshot(r.pcbLayoutBaseline.plan,doc,native,r.pcbLayoutBaseline.outline);
    const actualCritical=old.critical||old.batch?(addedComparison.criticalReadback?added:after.filter(x=>old.nativeResult?.log?.some(y=>y.primitiveId===x.primitiveId))):null;
    const acceptedCheckpoint=old.afterNative?compareRoutingCheckpoint(old.afterNative,native):null;
    const afterArchives=old.beforeArchives?await capturePlacementArchives(this,p):null;
    const fullPreservation=afterArchives?compareRouteArchives(old.beforeArchives,afterArchives,{documentUuid:p.pcbDocumentUuid,added,createdCount:addedComparison.criticalReadback?.validatedCreates,refilled}):null;
    const result={status:native.status==='ok'&&doc.status==='ok'?'ok':'unknown',native,document:doc,preserved,added,nonTargetChanges,positionChanges:positions,fullPreservation,recordedNativeResult:old.nativeResult??null,nativeMutationReplayed:false,critical:actualCritical,addedComparison,layout,acceptedCheckpoint,parameterCoverage:guiParameterCoverage(old)};
+   if(addedComparison.criticalReadback?.observedJoins){
+    const verified=[];
+    for(const join of joins){
+     const trace=added.find(x=>x.primitiveId===join.actual);
+     const reference={...old.beforeNative,objects:[...old.beforeNative.objects,...added.filter(x=>x!==trace)]};
+     const refill=(old.batch.refillInnerPlanes??[]).filter(name=>reference.objects.some(o=>o.kind==='Pour'&&o.pourName===name&&o.layer===trace.layer));
+     verified.push(checkPlannedCopper([trace],doc,reference,r,{preserveExistingRoutes:true,avoidParallelSnap:true,refillInnerPlanes:refill,observedArchive:fullPreservation?.status==='matched'?afterArchives.pcbData:null}));
+    }
+    const drc=await this.invokeLossless(p.sessionId,routingScript({...p,operation:'check'}),60000);
+    result.observedGeometry={verified,drc};
+    if(verified.some(v=>v.status!=='matched')||drc.status!=='ok'||drc.strict!==true||!Array.isArray(drc.errors)||drc.errors.some(v=>v.name!=='Connection Error')||!ruleCheckpointEqual(drc.beforeRules,drc.afterRules)||!ruleCheckpointEqual(drc.afterRules,native.ruleConfiguration)){
+     result.status='unknown';result.code='PCB_OBSERVED_JOIN_RULES_UNVERIFIED';
+    }
+   }
+   if(old.batch?.refillInnerPlanes){
+    result.priorCopperGroups=compareRefilledGroups(auditCopper(doc,old.beforeNative),auditCopper(doc,native));
+    if(result.priorCopperGroups.status!=='matched'){result.status='unknown';result.code='PCB_ROUTE_PRIOR_COPPER_GROUP_SPLIT';}
+   }
    if(old.batch?.fanouts.length){
     result.fanoutContacts=fanoutContacts(old.batch,native,p.unit);
     if(result.fanoutContacts.some(x=>!x.matched)){result.status='unknown';result.code='PCB_PLANE_FANOUT_CONTACT_UNVERIFIED';}
@@ -288,15 +401,35 @@ export const p3Workflow={
    if(fullPreservation&&fullPreservation.status!=='matched'){result.status='unknown';result.code='PCB_ROUTE_FULL_ARCHIVE_UNVERIFIED';}
    const applied=old.critical||old.batch?old.nativeResult?.status==='ok'&&(old.pathPlan?!!addedComparison.criticalReadback:actualCritical?.length===old.points.length-1):old.phase==='prepare_ui'?added.some(x=>x.net&&[1,2].includes(x.layer)):old.nativeResult?.status==='ok'&&added.some(x=>x.net&&[1,2].includes(x.layer));
    if(!applied){result.status='unknown';result.code='PCB_ROUTING_NOT_APPLIED_OR_OUTCOME_UNKNOWN';result.nextAction='Inspect the existing native operation and exact target. Do not rerun routing. Read/verify after applying an existing native iteration.';}
+   if(old.repairOf&&result.status==='ok'){
+    const source=r.pcbActions[old.repairSourceKey??'route/'+old.repairOf],after=auditCopper(doc,native);
+    const originalGroups=compareRefilledGroups(auditCopper(doc,source.beforeNative),after),repairStartGroups=compareRefilledGroups(auditCopper(doc,old.beforeNative),after);
+    const drc=await this.invokeLossless(p.sessionId,routingScript({...p,operation:'check'}),60000);
+    const clean=drc.status==='ok'&&drc.strict===true&&Array.isArray(drc.errors)&&drc.errors.every(g=>g.name==='Connection Error')&&ruleCheckpointEqual(drc.beforeRules,drc.afterRules)&&ruleCheckpointEqual(drc.afterRules,native.ruleConfiguration);
+    const verified=originalGroups.status==='matched'&&repairStartGroups.status==='matched'&&clean&&!after.issues.length;
+    result.restoration={status:verified?'matched':'mismatch',priorRequestHash:source.hash,originalGroups,repairStartGroups,strictDrc:{status:clean?'ok':'unknown',strict:drc.strict,errors:drc.errors?.map(g=>({name:g.name,count:g.count}))}};
+    if(!verified){result.status='unknown';result.code='PCB_REPAIR_SPLIT_REMAINS';}
+    else if(!source.invalidation){source.state='restored_separately';source.repairedBy=p.requestId;}
+   }
    if(old.invalidation&&result.status==='ok'){result.status='unknown';result.code='PCB_ROUTE_PREVIOUSLY_INVALIDATED';}
-   if(result.status==='ok'){if(old.state!=='completed'){old.state='completed';old.afterNative=native;old.after=pcbSnapshot(doc);old.afterArchives=afterArchives;old.result=result;r.pcbCopperBaseline={after:old.after,native,archives:afterArchives};}await persist(dir,r);}else{invalidateRouteObservation(old,result);await persist(dir,r);}return result;
+   if(result.status==='ok'){if(joins.length)old.observedJoins=joins;if(old.state!=='completed'){old.state='completed';old.afterNative=native;old.after=pcbSnapshot(doc);old.afterArchives=afterArchives;old.result=result;r.pcbCopperBaseline={after:old.after,native,archives:afterArchives};}await persist(dir,r);}else{invalidateRouteObservation(old,result);await persist(dir,r);}return result;
   }
   if(p.phase==='verify')return {status:'failed',code:'PCB_ROUTE_NO_RECORDED_ACTION'};
   if(p.phase==='native'){const capability=await this.routingCapability();if(capability.status!=='supported')return {...capability,nativeMutationReplayed:false,nativeEngineInvoked:false,nextAction:'Use a verified official native UI path only after prior operations have ended. SDK declaration alone is insufficient.'};}
-  if(unresolvedActions(r).length>0)return {status:'unknown',code:'PCB_ACTION_UNRESOLVED'};
+  const unresolved=unresolvedActions(r);
+  const sourceKeys=p.repairOf?['route/','detour/'].map(prefix=>prefix+p.repairOf).filter(k=>r.pcbActions[k]):[];
+  const sourceKey=sourceKeys.length===1?sourceKeys[0]:null,splitSource=sourceKey?r.pcbActions[sourceKey]:null;
+  if(p.repairOf&&(!verifiedSplitSource(splitSource)||unresolved.length!==1||unresolved[0].key!==sourceKey||r.renderMode!=='headless'))return {status:'unknown',code:'PCB_REPAIR_SOURCE_UNPROVEN'};
+  if(unresolved.length&&!splitSource)return {status:'unknown',code:'PCB_ACTION_UNRESOLVED'};
   if(r.pcbLayoutCandidate&&!r.pcbLayoutCandidate.adopted)return {status:'unknown',code:'PCB_LAYOUT_CANDIDATE_NOT_ADOPTED'};
-  if(!r.pcbLayoutBaseline||!r.pcbRuleBaseline)return {status:'failed',code:'PCB_ROUTE_LAYOUT_AND_RULES_REQUIRED'};
+  if(!r.pcbLayoutBaseline||!r.pcbRuleBaseline)return {status:'failed',code:'PCB_ROUTE_LAYOUT_AND_RULES_REQUIRED',mutationRequested:false,
+   nextAction:!r.pcbLayoutBaseline?'请先完成并核对 layout_pcb，再配置规则。':'已记录布局，请在当前副本调用 configure_pcb_rules 并核对规则后再布线。'};
   const doc=await readDoc(this,p),beforeNative=await rawRead(this,p);if(verifyLayoutSnapshot(r.pcbLayoutBaseline.plan,doc,beforeNative,r.pcbLayoutBaseline.outline).status!=='matched'||!ruleCheckpointEqual(beforeNative.ruleConfiguration,r.pcbRuleBaseline))return {status:'unknown',code:'PCB_ROUTE_BASELINE_CHANGED'};
+  if(splitSource&&(compareRoutingCheckpoint(splitSource.lastReadback.native,beforeNative).status!=='matched'||
+   compareRoutingCheckpoint(r.pcbCopperBaseline.native,splitSource.beforeNative).status!=='matched'||
+   fingerprint(pcbSnapshot(doc))!==fingerprint(pcbSnapshot(splitSource.lastReadback.document))||
+   !connectsSplitGroups(p.batch.paths,splitSource.lastReadback.priorCopperGroups.split,auditCopper(doc,beforeNative),doc,
+    beforeNative.objects.filter(o=>o.kind==='Pour'&&o.layer>2&&p.batch.refillInnerPlanes?.includes(o.pourName)).map(o=>o.layer))))return {status:'failed',code:'PCB_REPAIR_SPLIT_ENDPOINTS_UNVERIFIED',mutationRequested:false};
   let points,pathPlan,plannedObjects;
   if(p.phase==='batch'){
    try{plannedObjects=criticalRuns(connectionPrimitives(p.batch,doc,p.unit,beforeNative)).map(r=>r.object);}
@@ -308,14 +441,14 @@ export const p3Workflow={
    if(from.length!==1||to.length!==1||from[0].net!==p.critical.net||to[0].net!==p.critical.net||!padAccepts(from[0],p.critical.segments?.[0].layer??p.critical.layer)||!padAccepts(to[0],p.critical.segments?.at(-1).layer??p.critical.layer))return {status:'failed',code:'PCB_CRITICAL_ENDPOINT_UNVERIFIED'};
    points=[[from[0].x,from[0].y],...p.critical.waypoints.map(q=>q.map(v=>toMil(v,p.unit))),[to[0].x,to[0].y]];
    const b=r.pcbLayoutBaseline.plan.board;if(points.some(([x,y])=>x<b.x||x>b.x+b.width||y>b.y||y<b.y-b.height))return {status:'failed',code:'PCB_CRITICAL_PATH_OUTSIDE_BOARD'};
-   if(p.critical.segments||beforeNative.objects.some(o=>o.kind==='Pour')){
+   if(p.critical.segments||p.critical.layer>2||beforeNative.objects.some(o=>o.kind==='Pour')){
     if(points.slice(1).some(([x,y],i)=>Math.hypot(x-points[i][0],y-points[i][1])<.1))return {status:'failed',code:'PCB_CRITICAL_DEGENERATE_SEGMENT'};
     plannedObjects=criticalRuns(criticalPrimitives(p.critical,points,p.unit)).map(r=>r.object);
    }
   }else if(!p.routing)return {status:'needs_input',code:'PCB_NATIVE_ROUTING_INPUT_REQUIRED'};
   if(plannedObjects){
    let clearance;
-   try{clearance=checkPlannedCopper(plannedObjects,doc,beforeNative,r,{preserveExistingRoutes:true,avoidParallelSnap:!!p.batch});}
+   try{clearance=checkPlannedCopper(plannedObjects,doc,beforeNative,r,{preserveExistingRoutes:true,avoidParallelSnap:!!p.batch,avoidPadDrills:!!p.batch,refillInnerPlanes:p.batch?.refillInnerPlanes});}
    catch(error){return {status:'unsupported',code:'PCB_CRITICAL_PREFLIGHT_UNSUPPORTED',detail:error.message,mutationRequested:false};}
    if(clearance.status!=='matched')return {status:'failed',code:'PCB_CRITICAL_PATH_CLEARANCE',clearance,mutationRequested:false};
    const refillLayers=[...new Set(beforeNative.objects.filter(o=>o.kind==='Pour'&&plannedObjects.some(x=>x.kind==='Via'||x.layer===o.layer)).map(o=>o.layer))];
@@ -324,7 +457,13 @@ export const p3Workflow={
   const nets=new Set(doc.components.flatMap(c=>c.pins.map(x=>x.net)).filter(Boolean));if(p.routing&&(p.routing.nets.some(x=>!nets.has(x))||p.routing.nets.some(x=>p.routing.ignoreNets.includes(x))))return {status:'failed',code:'PCB_ROUTE_NET_SCOPE_INVALID'};
   if(p.phase==='prepare_ui'&&p.guiParameterPolicy!=='allow_unverified')return {status:'unsupported',code:'PCB_GUI_PARAMETER_MAPPING_UNVERIFIED',nativeEngineInvoked:false,mutationRequested:false,parameterCoverage:guiParameterCoverage({phase:'prepare_ui'}),nextAction:'GUI cornerStyle/optimization cannot be enforced. Explicit allow_unverified policy permits copper-scope verification only; hard parameter requirements are unsupported.'};
   const beforeArchives=await capturePlacementArchives(this,p);
-  const action={hash,state:'pending',phase:p.phase,critical:p.critical,...(p.batch?{batch:p.batch}:{}),routing:p.routing,requestedWaitMs:p.routing?.waitMs,nativeWaitMs:p.routing?p.routing.waitMs:15000,processWaitMs:(p.routing?p.routing.waitMs:15000)+3000,points,...(pathPlan?{pathPlan}:{}),before:pcbSnapshot(doc),beforeNative,beforeArchives,startedAt:new Date().toISOString()};r.pcbActions[key]=action;await persist(dir,r);
+  if(splitSource){
+   const detour=sourceKey.startsWith('detour/'),observed=splitSource.lastReadback;
+   const pairs=splitSource.beforeNative.objects.filter(o=>o.kind==='Poured'&&(detour||splitSource.pathPlan.refillLayers?.includes(o.layer))).map(before=>({before,after:beforeNative.objects.find(o=>o.kind==='Poured'&&o.pourPrimitiveId===before.pourPrimitiveId&&o.layer===before.layer)}));
+   const changes=detour?{moved:observed.moves,removed:observed.retired}:{createdCount:observed.addedComparison.criticalReadback?.validatedCreates};
+   if(pairs.some(item=>!item.after)||compareRouteArchives(splitSource.beforeArchives,beforeArchives,{documentUuid:p.pcbDocumentUuid,added:observed.added,refilled:pairs,...changes}).status!=='matched')return {status:'unknown',code:'PCB_REPAIR_PROJECT_ARCHIVE_CHANGED',mutationRequested:false};
+  }
+  const action={hash,state:'pending',phase:p.phase,...(p.repairOf?{repairOf:p.repairOf,repairSourceKey:sourceKey}:{}),critical:p.critical,...(p.batch?{batch:p.batch}:{}),routing:p.routing,requestedWaitMs:p.routing?.waitMs,nativeWaitMs:p.routing?p.routing.waitMs:15000,processWaitMs:(p.routing?p.routing.waitMs:15000)+3000,points,...(pathPlan?{pathPlan}:{}),before:pcbSnapshot(doc),beforeNative,beforeArchives,startedAt:new Date().toISOString()};r.pcbActions[key]=action;await persist(dir,r);
   if(p.phase==='prepare_ui'){action.state='unknown';action.nativeResult={status:'needs_ui',code:'PCB_NATIVE_ROUTING_UI_REQUIRED'};await persist(dir,r);return {...action.nativeResult,target:{path:r.path,sessionId:p.sessionId,pcbDocumentUuid:p.pcbDocumentUuid},routing:p.routing,nextAction:'Configure the exact native routing scope/layers/rules and keep existing copper. Run once, explicitly apply its iteration, then verify this same request. No native engine has been invoked by this preparation.'};}
   try{
    if(pathPlan){

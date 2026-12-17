@@ -1,6 +1,14 @@
 # Validation record / 验证记录
 
-## Current source · 0.11.0-dev.a31-r4
+## CopperBrief 0.12.0-alpha.1
+
+The release checks cover the offline suite, manufacturing geometry tests, packaged stdio protocol and plan examples. See [testing](testing.md) for scope and [Actions](https://github.com/aning0922/copperbrief/actions) for individual commits.
+
+The earlier dev.52 native run started a two-layer timer board from a blank template. It had 14 parts, 17 nets and 21 vias after reopening. The final native check reported zero unrouted connections and zero strict DRC errors. The team also checked exported copper and NC drill data. Separately, 21 existing boards passed software rechecks. These figures describe the development build. No private projects or manufacturing files are distributed. Physical performance, assembly and full end-to-end use across all three clients remain unverified.
+
+开发版的空白新建与 21 块已有工程重开复验分开计数。公开包没有重做实机验收。参数、装配和实物表现需另行确认。
+
+## Historical source · 0.11.0-dev.a31-r4
 
 2026-11-20. The editor and hardware-design records below were collected with development builds through source commit `527b42e`. Only aggregate results are published.
 
@@ -47,7 +55,7 @@ On macOS with EDA 4.1.105, the local candidate ran in isolated Codex app-server 
 | Real-editor history / 实机历史 | A6–A9-R1 have bounded results on macOS / EDA 4.1.71 using independent development builds. See [the evidence summary](development-status.md). No new editor run in this sync. |
 | Open work / 未闭合 | A10 text positions, final saved delivery, actual chat-host loading and stable background interaction remain unqualified. |
 | Hardware / 硬件 | RC manufacturing files validated; assembly/3D review and physical performance remain open. |
-| Remote CI / 远端 | Inspect [Actions](https://github.com/aning0922/codex-jlc-eda/actions) for the exact commit and Node 20/24 results; local checks alone do not establish remote success. |
+| Remote CI / 远端 | Inspect [Actions](https://github.com/aning0922/copperbrief/actions) for the exact commit and Node 20/24 results; local checks alone do not establish remote success. |
 
 Current tool count remains 35, while some schemas and descriptions have changed since Alpha.3. Public synthetic fixtures verify the software contract; locally retained real-model cases are not redistributed. The next section preserves the older release's evidence separately.
 
@@ -66,7 +74,7 @@ Current tool count remains 35, while some schemas and descriptions have changed 
 | Complete dependency audit / 完整审计 | `npm audit --json`, including devDependencies: **0 known vulnerabilities reported** on this date. No `audit fix` or omit=dev. This does not guarantee all vulnerabilities are absent. |
 | README and assets / 文档与包 | Bilingual command parity, local links, versioned manifests, runtime portability and source allowlist checked. Local previews are not remote GitHub rendering. |
 | Actual host / RC / 实机 | Alpha.3 not installed; no RC project, native DRC/save cycle, manufacturing run or physical test in this release round. The eight-component RC example is still a specification. |
-| GitHub / 远端 | This page records local validation. See [Actions](https://github.com/aning0922/codex-jlc-eda/actions) for remote workflow status; local results do not establish remote success. |
+| GitHub / 远端 | This page records local validation. See [Actions](https://github.com/aning0922/copperbrief/actions) for remote workflow status; local results do not establish remote success. |
 
 ## Interpreting the evidence / 资格边界
 

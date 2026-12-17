@@ -1,10 +1,10 @@
 import {readSelectedSchematicPng} from './drawing.mjs';
-import {mkdir,readFile,writeFile,realpath,copyFile,stat,rename,rm} from 'node:fs/promises';
+import {mkdir,readFile,writeFile,realpath,copyFile,stat,lstat,rename,rm,rmdir} from 'node:fs/promises';
 import {constants} from 'node:fs';
 import path from 'node:path';
 import {randomUUID} from 'node:crypto';
 import {ensureTaskContext,checkRenderMode} from './task-session.mjs';
-import {planJunctions} from './schematic-junction.mjs';
+import {planJunctions,offsetPortLabels,hasNoteColumns} from './schematic-junction.mjs';
 import {drawingScript,compareCircuit,fingerprint,enrichModelSources,mergeConnectivityComparison} from './drawing.mjs';
 import {scripts} from './native-scripts.mjs';
 import {factsScript} from './native-facts.mjs';
@@ -15,7 +15,9 @@ const fail=(code,message,status='failed')=>{throw Object.assign(new Error(messag
 export const load=async dir=>JSON.parse(await readFile(path.join(dir,'work-project.json'),'utf8'));
 export async function persist(dir,data){
  const file=path.join(dir,'work-project.json'),tmp=file+'.'+randomUUID()+'.tmp';
- try{await writeFile(tmp,JSON.stringify(data,null,2)+'\n',{flag:'wx'});await rename(tmp,file);}
+ // Large routed boards retain full before/after archives. Compact JSON keeps the same
+ // checkpoint fields below the runtime's single-string limit without dropping evidence.
+ try{await writeFile(tmp,JSON.stringify(data)+'\n',{flag:'wx'});await rename(tmp,file);}
  finally{await rm(tmp,{force:true});}
 }
 export async function closedWorkResult(dir,r){
@@ -31,6 +33,7 @@ export async function bound(a,p,{focusSchematic=true}={}){
  if(r.bindingStatus&&r.bindingStatus!=='verified')fail('WORK_RECOVERY_VERIFICATION_REQUIRED');
  const sessions=await a.jlc_eda_sessions(),s=sessions.sessions.find(x=>x.sessionId===p.sessionId&&x.status==='alive');
  if(!s)fail('WORK_SESSION_NOT_ALIVE');
+ if(s.pathError)fail('SESSION_PATH_ENCODING_UNVERIFIED','Read the same session again before continuing. The native path is incomplete.','unknown');
  if(r.renderMode&&s.headless!==(r.renderMode==='headless'))fail('TASK_RENDER_MODE_UNCONFIRMED',undefined,'unknown');
  if(r.renderMode==='headless'&&!s.path||s.path&&await realpath(s.path)!==r.path)fail('WORK_PATH_MISMATCH');
  if(await realpath(r.path)!==r.path||!r.openPathConfirmed)fail('WORK_PATH_UNCONFIRMED');
@@ -51,23 +54,49 @@ function incompleteVerification(result,connectivity){
  const comparison=mergeConnectivityComparison({status:'unknown',issues:[{code:result.code??'VERIFICATION_READ_INCOMPLETE'}],mismatches:[],matched:[],matchedPinAssignments:0},connectivity.comparison);
  return {...result,comparison};
 }
+
+async function readTemplate(input) {
+ try {
+  const file=await realpath(input);
+  if(!/\.eprj2$/i.test(file))
+   fail('WORK_FORMAT_UNSUPPORTED','请选择嘉立创专业版保存的 .eprj2 空白工程。','unsupported');
+  const info=await stat(file);
+  if(!info.isFile()||!info.size)
+   fail('WORK_TEMPLATE_INVALID','请选择有效的空白工程文件，不能使用目录或空文件。','needs_input');
+  const bytes=await readFile(file);
+  if(bytes.length<100||bytes.toString('latin1',0,16)!=='SQLite format 3\0')
+   fail('WORK_TEMPLATE_INVALID','工程文件头无效。请在嘉立创专业版重新另存为本地 .eprj2 工程。','needs_input');
+  return {file,sha256:digest(bytes)};
+ } catch(error) {
+  if(['ENOENT','ENOTDIR','EACCES','EPERM'].includes(error.code))
+   fail('WORK_TEMPLATE_UNAVAILABLE','找不到或无法读取空白工程。请确认模板路径和读取权限，修正后可用原输出目录重试。','needs_input');
+  throw error;
+ }
+}
+
 export const workflow={
  async jlc_eda_create_work_project(p){
   if(p.projectImport)return importLocalProject(this,p);
   if(!path.isAbsolute(p.outputDirectory)||!path.isAbsolute(p.blankTemplatePath))fail('ABSOLUTE_PATH_REQUIRED');
+  const {file:template,sha256:templateSha256}=await readTemplate(p.blankTemplatePath);
   // A new directory is the task boundary. Existing directories never become editable implicitly.
-  let r,dir,file;
+  let r;
   try{await mkdir(p.outputDirectory);}catch(e){if(e.code!=='EEXIST')throw e;
-   r=await load(p.outputDirectory).catch(()=>null);if(!r||r.requestId!==p.requestId||r.templateSource!==await realpath(p.blankTemplatePath))fail('OUTPUT_ALREADY_EXISTS');
+   r=await load(p.outputDirectory).catch(()=>null);if(!r||r.requestId!==p.requestId||r.templateSource!==template)fail('OUTPUT_ALREADY_EXISTS','该目录已有其他内容。请保留原目录，选择一个新目录。');
    checkRenderMode(r,p.renderMode);
-   if(r.templateSha256&&digest(await readFile(r.templateSource))!==r.templateSha256)fail('WORK_TEMPLATE_CHANGED',undefined,'unknown');
+   if(r.templateSha256&&templateSha256!==r.templateSha256)fail('WORK_TEMPLATE_CHANGED',undefined,'unknown');
    if(r.kind==='task_work_project'&&r.finish?.state==='closed')return closedWorkResult(await realpath(p.outputDirectory),r);
    if(r.kind==='creation_pending'&&!r.taskOpenAttempt&&!r.renderMode&&!r.sessionId)return {status:'unknown',code:'CREATE_OUTCOME_UNKNOWN',path:r.path};}
-  dir=await realpath(p.outputDirectory);
-  if(!r){const template=await realpath(p.blankTemplatePath);
-   if(!/\.eprj2$/i.test(template))fail('WORK_FORMAT_UNSUPPORTED','Editable creation currently supports eprj2 blank templates.','unsupported');
-   const templateSha256=digest(await readFile(template));
-   file=path.join(dir,'work.eprj2');await copyFile(template,file,constants.COPYFILE_EXCL);
+  const dir=await realpath(p.outputDirectory);
+  if(!r){
+   const file=path.join(dir,'work.eprj2');
+   const created=await lstat(dir);
+   try{await copyFile(template,file,constants.COPYFILE_EXCL);}
+   catch(error){
+    const current=await lstat(dir).catch(()=>null);
+    if(current?.dev===created.dev&&current.ino===created.ino)await rmdir(dir).catch(()=>{});
+    throw error;
+   }
    if(digest(await readFile(file))!==templateSha256||digest(await readFile(template))!==templateSha256)fail('SOURCE_CHANGED_DURING_COPY',undefined,'unknown');
    r={kind:'creation_pending',renderMode:p.renderMode??'headless',requestId:p.requestId,templateSource:template,templateSha256,path:file,actions:{}};await persist(dir,r);
   }
@@ -95,14 +124,19 @@ export const workflow={
   if(ctx.r.drawRequestId!==p.requestId)fail('REQUEST_CONFLICT');
   if(p.phase==='tidy'){
    if(ctx.r.pcbSyncBaseline||Object.keys(ctx.r.pcbSyncActions??{}).length||Object.values(ctx.r.actions).some(a=>a.state!=='completed'))fail('TIDY_COMPLETED_DRAW_REQUIRED');
-   if(p.circuit.nets.some(n=>n.junction)){
+   if(hasNoteColumns(p.circuit.notes)||p.circuit.nets.some(n=>n.junction||n.busY!=null)){
     const document=await this.jlc_eda_read_document({...p,documentUuid:p.schematicPageUuid,kind:'schematic',includePins:true,limit:200});
     if(document.status!=='ok')return document;
+    const offsets=offsetPortLabels(p.circuit,ctx.r.actions,p.requestId);
     for(const [name,plan] of planJunctions(p.circuit,document)){
      const wire=ctx.r.actions[p.requestId+'/junction/'+name];
      if(wire?.state!=='completed'||!wire.result?.wireId)fail('TIDY_COMPLETED_DRAW_REQUIRED');
      if(!plan.labelAt)continue;
      const result=await action(this,p,ctx,p.requestId+'/tidy-junction/'+name,{operation:'junction_label',net:name,wireId:wire.result.wireId,labelAt:plan.labelAt});
+     if(result.status!=='ok')return result;
+    }
+    for(const {key,...input} of offsets){
+     const result=await action(this,p,ctx,p.requestId+'/tidy-port/'+key,{operation:'junction_label',...input});
      if(result.status!=='ok')return result;
     }
     return this.jlc_eda_verify_schematic(p);

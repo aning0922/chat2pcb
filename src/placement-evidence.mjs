@@ -31,6 +31,13 @@ const near=(a,b)=>Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<=.0001;
 // Native component modify may reorder its attrs dictionary; keys/values remain
 // exact, array order remains meaningful, and no field is dropped.
 const sameValue=(a,b)=>a===b||!!a&&!!b&&typeof a==='object'&&typeof b==='object'&&Array.isArray(a)===Array.isArray(b)&&Object.keys(a).length===Object.keys(b).length&&Object.keys(a).every(k=>Object.hasOwn(b,k)&&sameValue(a[k],b[k]));
+export function samePlacedComponentData(before,after){
+ const pose=['x','y','angle','locked'];
+ // 4.1.128 materializes specialColor:null on the first placement of a
+ // legacy component. No actual colour, deletion or other new field is allowed.
+ if(!Object.hasOwn(before,'specialColor')&&after.specialColor===null)pose.push('specialColor');
+ return sameValue(without(before,pose),without(after,pose));
+}
 export function comparePlacementArchives(before,after,{documentUuid,beforeDocument,afterDocument,strategy='manual',outlineId,mountingIds=[],fourLayerChange=false}={}){
  const issues=[],edits=[],a=nativeModelRecords(before.pcbData),b=nativeModelRecords(after.pcbData);
  if(fingerprint(before.schematic)!==fingerprint(after.schematic))issues.push({code:'PLACEMENT_SCHEMATIC_CHANGED'});
@@ -43,7 +50,7 @@ export function comparePlacementArchives(before,after,{documentUuid,beforeDocume
    let allowed=false;
    if(r.type==='COMPONENT'&&ids.has(r.id)){
     const previous=ids.get(r.id),current=afterDocument.components.find(c=>c.id===r.id&&c.uniqueId===previous.uniqueId);
-    allowed=!!current&&sameValue(without(r.body,['x','y','angle','locked']),without(n.body,['x','y','angle','locked']))&&near(n.body.x,current.x)&&near(n.body.y,current.y)&&equivalentAngle(n.body.angle,current.rotation)&&n.body.locked===current.primitiveLock;
+    allowed=!!current&&samePlacedComponentData(r.body,n.body)&&near(n.body.x,current.x)&&near(n.body.y,current.y)&&equivalentAngle(n.body.angle,current.rotation)&&n.body.locked===current.primitiveLock;
     if(strategy==='auto_candidate'&&(previous.primitiveLock!==current?.primitiveLock||previous.primitiveLock&&(!near(previous.x,current.x)||!near(previous.y,current.y)||!equivalentAngle(previous.rotation,current.rotation))))allowed=false;
    }
    if(r.type==='ATTR'&&ids.has(r.body.parentId)){

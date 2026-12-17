@@ -1,0 +1,45 @@
+{
+  "action": "plan",
+  "brief": {
+    "name": "烘豆机采集显示板 RISC-V",
+    "circuit": {
+      "kind": "busBoard",
+      "mcu": "CH32V003F4P6",
+      "flashKB": 12,
+      "inputV": 3.3,
+      "peerV": 3.3,
+      "loadMA": 36,
+      "ambientC": 40,
+      "i2c": {
+        "kHz": 100,
+        "capPF": 110
+      },
+      "spi": {
+        "maxHz": 800000
+      },
+      "modules": {
+        "sensorAddress": 72,
+        "display": {
+          "bus": "spi"
+        },
+        "key": true,
+        "uart": true,
+        "indicator": false
+      },
+      "sramBytes": 1536
+    },
+    "board": {
+      "widthMM": 56,
+      "heightMM": 42,
+      "layers": 2,
+      "ports": {
+        "power": "bottom",
+        "swio": "top",
+        "sensor": "right",
+        "display": "top",
+        "key": "left",
+        "uart": "bottom"
+      }
+    }
+  }
+}

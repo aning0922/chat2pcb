@@ -1,4 +1,4 @@
-import {z} from 'zod';import {readFile,realpath} from 'node:fs/promises';
+import {z} from 'zod/v3';import {readFile,realpath} from 'node:fs/promises';
 import {load,persist,bound,closedWorkResult} from './workflow.mjs';import {circuitSchema,drawingScript,fingerprint} from './drawing.mjs';
 import {pcbScript,recordedPageIds} from './pcb.mjs';import {scripts} from './native-scripts.mjs';
 import {unresolvedActions} from './pcb-validation.mjs';
@@ -35,7 +35,7 @@ export const finishWorkflow={async jlc_eda_finish_work_project(p){
  const ruleCleanup=[];
  for(const [key,action] of Object.entries(initial.pcbActions??{}))if(key.startsWith('rules/')&&action.autoRecovery?.ownedProfiles?.length&&!action.autoRecovery.cleanupVerified){
   if(!action.plan.input)return {status:'unknown',code:'WORK_RULE_CLEANUP_INPUT_UNCONFIRMED',editorWindowDestroyed:false};
-  const cleanup=await this.jlc_eda_configure_pcb_rules({...p,requestId:key.slice(6),rules:action.plan.input,phase:'cleanup'});ruleCleanup.push(cleanup);
+  const cleanup=await this.jlc_eda_configure_pcb_rules({...p,requestId:key.slice(6),rules:action.plan.input,phase:'cleanup',fromFinish:true});ruleCleanup.push(cleanup);
   if(cleanup.status!=='ok')return {status:'unknown',code:'WORK_RULE_CLEANUP_UNVERIFIED',ruleCleanup,editorWindowDestroyed:false};
  }
  if(ruleCleanup.length)initial=await load(dir);

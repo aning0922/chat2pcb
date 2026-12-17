@@ -36,18 +36,37 @@ function contour(source,scale){
  points.pop();const area=Math.abs(points.reduce((s,p,i)=>{const q=points[(i+1)%points.length];return s+p.x*q.y-p.y*q.x;},0))/2;
  if(!(area>0))fail();return {kind:'polygon',area,points};
 }
+const boundsByRing=new WeakMap();
+function rememberBounds(ring){
+ let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
+ for(const {x,y} of ring.points){minX=Math.min(x,minX);minY=Math.min(y,minY);maxX=Math.max(x,maxX);maxY=Math.max(y,maxY);}
+ boundsByRing.set(ring,{minX,minY,maxX,maxY});
+}
+function outsideDistance(bounds,p){
+ if(!bounds)return 0;
+ return Math.hypot(Math.max(0,bounds.minX-p.x,p.x-bounds.maxX),Math.max(0,bounds.minY-p.y,p.y-bounds.maxY));
+}
 export function surfaceParts(source,scale=1){
  const paths=Array.isArray(source?.[0])?source:[source],rings=paths.map(s=>contour(s,scale)).sort((a,b)=>b.area-a.area);
+ for(const ring of rings)rememberBounds(ring);
  const parts=[],owners=new Map();
  for(let i=0;i<rings.length;i++){
   const ring=rings[i];let parent=null;
-  for(let j=0;j<i;j++)if(signedDistance(rings[j],ring.points[0])<0)parent=rings[j];
+  for(let j=0;j<i;j++)if(outsideDistance(boundsByRing.get(rings[j]),ring.points[0])===0&&signedDistance(rings[j],ring.points[0])<0)parent=rings[j];
   ring.depth=parent?parent.depth+1:0;
   if(ring.depth%2===0){const part={outer:ring,holes:[]};parts.push(part);owners.set(ring,part);}else owners.get(parent).holes.push(ring);
  }
  return parts;
 }
-export function surfaceDistance(s,p){return Math.max(signedDistance(s.outer,p),...s.holes.map(h=>-signedDistance(h,p)));}
+export function surfaceDistance(s,p){
+ let distance=signedDistance(s.outer,p);
+ for(const hole of s.holes){
+  const lower=outsideDistance(boundsByRing.get(hole),p);
+  if(lower>0&&-lower<=distance)continue;
+  distance=Math.max(distance,-signedDistance(hole,p));
+ }
+ return distance;
+}
 export function surfaceSegmentDistance(s,a,b){
  const pa=asPoint(a),pb=asPoint(b),ends=Math.min(surfaceDistance(s,pa),surfaceDistance(s,pb));
  if(ends<=0)return ends;

@@ -1,3 +1,4 @@
+import {VERSION} from './version.mjs';
 import{silkClearance}from'./manufacturing-silk.mjs';
 import{checkPasteWindows}from'./manufacturing-stencil.mjs';
 import {camGeometry,sourceCatalog,evaluateVias,signedDistance} from './manufacturing-geometry.mjs';
@@ -42,7 +43,10 @@ export async function analyzeDelivery(root,j){
   const file=path.join(root,'fabrication',name);await mkdir(path.dirname(file),{recursive:true});await writeFile(file,bytes);
   if(!/\.(GTL|GBL|GTS|GBS|GTO|GBO|GTP|GBP|GKO|GM1|GDL|GDD|DRL)$/i.test(name))continue;
   const text=Buffer.from(bytes).toString('utf8'),parsed=parseCam(text),render=await renderCam(text,'layer'+layers.length),layer={name,bytes:bytes.length,sha256:sha(bytes),...parsed,render:{units:render.units,width:render.width,height:render.height,viewBox:render.viewBox,warnings:render.warnings}};
-  const preview='previews/'+path.basename(name)+'.svg';const vb=[render.viewBox[0]-500,render.viewBox[1]-500,render.viewBox[2]+1000,render.viewBox[3]+1000],bg=`<rect x="${vb[0]}" y="${vb[1]}" width="${vb[2]}" height="${vb[3]}" fill="#ffffff"/>`;await writeFile(path.join(root,preview),render.svg.replace(/viewBox="[^"]*"/,`viewBox="${vb.join(' ')}"`).replace(/width="[^"]*"/,`width="${Number(render.width)+1}mm"`).replace(/height="[^"]*"/,`height="${Number(render.height)+1}mm"`).replace('<defs>',bg+'<defs>'));layer.preview=preview;layers.push(layer);parsedByName.set(name,parsed);camByExt.set(path.extname(name).toUpperCase(),camGeometry(parsed));
+  const preview='previews/'+path.basename(name)+'.svg';const vb=[render.viewBox[0]-500,render.viewBox[1]-500,render.viewBox[2]+1000,render.viewBox[3]+1000],bg=`<rect x="${vb[0]}" y="${vb[1]}" width="${vb[2]}" height="${vb[3]}" fill="#ffffff"/>`;await writeFile(path.join(root,preview),render.svg.replace(/viewBox="[^"]*"/,`viewBox="${vb.join(' ')}"`).replace(/width="[^"]*"/,`width="${Number(render.width)+1}mm"`).replace(/height="[^"]*"/,`height="${Number(render.height)+1}mm"`).replace('<defs>',bg+'<defs>'));layer.preview=preview;layers.push(layer);parsedByName.set(name,parsed);const geometry=camGeometry(parsed);
+  camByExt.set(path.extname(name).toUpperCase(),geometry);
+  const rounded=geometry.shapes.filter(x=>x.rounding).map(({line,rounding})=>({line,...rounding}));
+  if(rounded.length)layer.roundedArcs=rounded;
   if(!parsed.done||parsed.units!=='mm')add('CAM_FORMAT_INCOMPLETE',{file:name,units:parsed.units,done:parsed.done},'error');
   const warnings=[...parsed.warnings,...render.warnings];if(warnings.length)add('CAM_PARSER_WARNING',{file:name,warnings});
  }
@@ -76,7 +80,7 @@ export async function analyzeDelivery(root,j){
  const bodyGeometry=Object.fromEntries(['.GTL','.GBL','.GTS','.GBS','.GTP'].map(k=>[k,{complete:camByExt.get(k)?.complete,unsupported:camByExt.get(k)?.unsupported}]));
  const edaVersion=Buffer.from(Object.values(zip)[0]).toString('utf8').match(/EasyEDA Pro v([^,\s]+)/)?.[1]??null;
  const nativeText=await readFile(path.join(root,'text-bounds-native.json'),'utf8').then(JSON.parse).catch(()=>null);const glyphClearance=silkClearance(silkscreen,nativeText,mask);for(const r of glyphClearance.rows.filter(r=>!r.clearanceProven))add('SILK_GLYPH_CLEARANCE_REVIEW',{objectId:r.attributeId,text:r.ref,reason:'原生文字包络到实际阻焊开口的保守下界小于0.15mm，需逐字形复核；该下界不直接断言碰撞。'},'pending');if(glyphClearance.status==='unverified')add('SILK_GLYPH_CLEARANCE_UNVERIFIED',{reason:glyphClearance.reason},'pending');for(const i of glyphClearance.issues??[])add(i.code,{text:i.ref,reason:'文字包络与源字号/线宽未建立唯一对应。'},'pending');
- const checks={toolVersion:'0.11.0-dev.a30',actualGerberClientVersion:edaVersion,officialApiStatus:'BETA; on-disk output inspection is separate from API availability',filesValid:!issues.some(i=>i.severity==='error'),manufacturingReady:false,manufacturingStatus:issues.some(i=>i.severity==='blocking')?'blocked_by_assembly_geometry':'needs_review',source:j.sourcePath,sourceSha256:j.sourceSha256,assembly:j.assembly,viaTreatment:j.viaTreatment,boardName:j.boardName,designUnchanged:j.designUnchanged,sourceUnchanged:j.sourceUnchanged,layers,bom,placements,bomCheck,placementCheck,padChecks,drillCheck,outlineCheck,geometryCoverage:bodyGeometry,viaChecks,exposedPads,silkscreen,glyphClearance,components,apiRoutingObjectCount:routing.objects.length,storedRoutingCounts:{lines:pcb.rows.filter(r=>r.type==='LINE').length,ordinaryVias:pcb.rows.filter(r=>r.type==='VIA').length,footprintVias:catalog.vias.filter(v=>v.component).length,outlines:pcb.rows.filter(r=>r.type==='POLY'&&r.body.layerId===11).length},issues};
+ const checks={toolVersion:VERSION,actualGerberClientVersion:edaVersion,officialApiStatus:'BETA; on-disk output inspection is separate from API availability',filesValid:!issues.some(i=>i.severity==='error'),manufacturingReady:false,manufacturingStatus:issues.some(i=>i.severity==='blocking')?'blocked_by_assembly_geometry':'needs_review',source:j.sourcePath,sourceSha256:j.sourceSha256,assembly:j.assembly,viaTreatment:j.viaTreatment,boardName:j.boardName,designUnchanged:j.designUnchanged,sourceUnchanged:j.sourceUnchanged,layers,bom,placements,bomCheck,placementCheck,padChecks,drillCheck,outlineCheck,geometryCoverage:bodyGeometry,viaChecks,exposedPads,silkscreen,glyphClearance,components,apiRoutingObjectCount:routing.objects.length,storedRoutingCounts:{lines:pcb.rows.filter(r=>r.type==='LINE').length,ordinaryVias:pcb.rows.filter(r=>r.type==='VIA').length,footprintVias:catalog.vias.filter(v=>v.component).length,outlines:pcb.rows.filter(r=>r.type==='POLY'&&r.body.layerId===11).length},issues};
  await writeFile(path.join(root,'cam-overlay.svg'),overlaySvg(copper,paste,mask,catalog,outlineCheck));
  await writeFile(path.join(root,'制造检查报告.md'),report(checks,j));
  return checks;
@@ -95,12 +99,22 @@ function placementRotation(value){
  const rotation=Number(value);if(!Number.isFinite(rotation))throw Error('PLACEMENT_ROTATION_INVALID');return rotation;
 }
 const normalizeRotation=angle=>((angle%360)+360)%360;
+// JLC can export the project-local device title (MPN_orderCode).
+// A matching suffix on its own cannot establish part identity.
+export function placementDeviceMatches(value,component){
+ const part=component.manufacturerPart,code=component.supplierId;
+ if(typeof part!=='string'||!part)return false;
+ if(value===part)return true;
+ const native=component.device?.uuid;
+ return /^C[1-9][0-9]*$/.test(code??'')&&typeof native?.uuid==='string'&&!!native.uuid&&
+   native.name===value&&value===part+'_'+code;
+}
 export function checkPlacements(table,document,catalog){
  const issues=[],found=new Set(),rows=[];
  for(const r of table.records){const c=document.components.find(c=>c.designator===r.Designator),pos=catalog.components.find(c=>c.ref===r.Designator),pins=catalog.pads.filter(p=>p.ref===r.Designator&&p.number==='1');if(!c||found.has(r.Designator)){issues.push({code:'PLACEMENT_REF_EXTRA_OR_DUPLICATE',ref:r.Designator});continue;}found.add(r.Designator);
   try{const rotation=placementRotation(r.Rotation);if(!Number.isFinite(pos.angle))throw Error('PLACEMENT_NATIVE_ROTATION_INVALID');const gap=Math.abs(normalizeRotation(rotation)-normalizeRotation(pos.angle)),delta=Math.min(gap,360-gap);const ref=[coordinate(r['Ref X']),coordinate(r['Ref Y'])],pad=[coordinate(r['Pad X']),coordinate(r['Pad Y'])],mid=[coordinate(r['Mid X']),coordinate(r['Mid Y'])],smd=!catalog.pads.some(p=>p.ref===r.Designator&&p.hole>0);
    if(Math.abs(ref[0]-pos.x)>.000501||Math.abs(ref[1]-pos.y)>.000501||pins.length!==1||Math.abs(pad[0]-pins[0].x)>.000501||Math.abs(pad[1]-pins[0].y)>.000501)issues.push({code:'PLACEMENT_POSITION',ref:r.Designator,actual:{ref,pad},native:{pos,pin1:pins[0]}});
-   if(r.Layer!=='T'||c.layer!==1||delta>1e-8||Number(r.Pins)!==c.pins.length||r.SMD!==(smd?'Yes':'No')||r.Device!==c.manufacturerPart||r.Footprint!==c.footprint.name)issues.push({code:'PLACEMENT_PROPERTY',ref:r.Designator,row:r});
+   if(r.Layer!=='T'||c.layer!==1||delta>1e-8||Number(r.Pins)!==c.pins.length||r.SMD!==(smd?'Yes':'No')||!placementDeviceMatches(r.Device,c)||r.Footprint!==c.footprint.name)issues.push({code:'PLACEMENT_PROPERTY',ref:r.Designator,row:r});
    if(c.primitiveBounds&&!(mid[0]>=mm(c.primitiveBounds.minX)-.001&&mid[0]<=mm(c.primitiveBounds.maxX)+.001&&mid[1]>=mm(c.primitiveBounds.minY)-.001&&mid[1]<=mm(c.primitiveBounds.maxY)+.001))issues.push({code:'PLACEMENT_MID_OUTSIDE_BOUNDS',ref:r.Designator,mid});
    rows.push({ref:r.Designator,refMm:ref,midMm:mid,pin1Mm:pad,nativeRefMm:[pos.x,pos.y],nativePin1Mm:[pins[0]?.x,pins[0]?.y],rotationDegrees:rotation,nativeRotationDegrees:pos.angle,side:'top',smd,pins:c.pins.length,manufacturerPart:c.manufacturerPart,footprint:c.footprint.name});
   }catch(e){issues.push({code:e.message,ref:r.Designator});}
@@ -117,12 +131,36 @@ export function checkDrills(layers,parsed,catalog){
 export function checkOutline(parsed,layers,routing){
  const files=layers.filter(l=>/\.GKO$/i.test(l.name)),outlines=routing.objects.filter(o=>o.layer===11),issues=[];let points=[];
  if(files.length!==1||outlines.length!==1||outlines[0]?.kind!=='Polyline'||outlines[0]?.polygon?.[0]!=='R')issues.push({code:'OUTLINE_RECT_SCOPE_REQUIRED'});
- if(files[0]){points=parsed.get(files[0].name).commands.filter(c=>c.type==='op').map(c=>c.coord);if(points.length!==5||points.some(p=>!Number.isFinite(p.x)||!Number.isFinite(p.y))||Math.hypot(points[0].x-points.at(-1).x,points[0].y-points.at(-1).y)>1e-8)issues.push({code:'OUTLINE_NOT_CLOSED_RECT'});}
- const [_,x,y,w,h]=outlines[0]?.polygon??[],expected=[[mm(x),mm(y-h)],[mm(x),mm(y)],[mm(x+w),mm(y)],[mm(x+w),mm(y-h)],[mm(x),mm(y-h)]];
- if(points.length===5&&points.some((p,i)=>Math.hypot(p.x-expected[i][0],p.y-expected[i][1])>.000008))issues.push({code:'OUTLINE_NATIVE_MISMATCH',expected,points});
- return {matched:!issues.length,issues,points,widthMm:mm(w),heightMm:mm(h),originMm:[mm(x),mm(y)],coordinates:'centerline geometry; rendered stroke bounds include +/-0.05mm and do not change board dimensions'};
+ const [,x,y,w,h,rotation=0,r=0]=outlines[0]?.polygon??[];
+ const valid=[x,y,w,h,r].every(Number.isFinite)&&rotation===0&&w>0&&h>0&&r>=0&&2*r<Math.min(w,h);
+ if(!valid)issues.push({code:'OUTLINE_RECT_GEOMETRY_UNVERIFIED'});
+ const [left,top,right,bottom,radius]=[mm(x),mm(y),mm(x+w),mm(y-h),mm(r)];
+ // An exported rounded rectangle has four tangent segments alternating
+ // with clockwise quarter circles. Verify the arc centres as well as the ends.
+ const expected=r>0?[[left,bottom+radius],[left,top-radius],[left+radius,top,radius,0],
+   [right-radius,top],[right,top-radius,0,-radius],[right,bottom+radius],
+   [right-radius,bottom,-radius,0],[left+radius,bottom],[left,bottom+radius,0,radius]]:
+   [[left,bottom],[left,top],[right,top],[right,bottom],[left,bottom]];
+ if(files[0]){
+  const operations=[];let mode,arc;
+  for(const c of parsed.get(files[0].name).commands){
+   if(c.type==='set'&&c.prop==='mode')mode=c.value;
+   if(c.type==='set'&&c.prop==='arc')arc=c.value;
+   if(c.type==='op')operations.push({mode,arc,op:c.op,point:c.coord??{}});
+  }
+  points=operations.map(o=>o.point);
+  if(points.length!==expected.length||points.some(p=>!Number.isFinite(p.x)||!Number.isFinite(p.y))||
+     Math.hypot(points[0].x-points.at(-1).x,points[0].y-points.at(-1).y)>1e-8)issues.push({code:'OUTLINE_NOT_CLOSED_RECT'});
+  else if(operations.some(({mode,arc,op,point:p},i)=>{
+   const [a,b,dx,dy]=expected[i];
+   if(op!==(i?'int':'move')||Math.hypot(p.x-a,p.y-b)>.000008)return true;
+   if(dx===undefined)return mode!=='i'||p.i!=null||p.j!=null;
+   return mode!=='cw'||arc!=='m'||![p.i,p.j].every(Number.isFinite)||Math.hypot(p.i-dx,p.j-dy)>.000008;
+  }))issues.push({code:'OUTLINE_NATIVE_MISMATCH',expected,points});
+ }
+ return {matched:!issues.length,issues,points,widthMm:mm(w),heightMm:mm(h),originMm:[left,top],cornerRadiusMm:radius,coordinates:'Board dimensions measured on the routed outline centreline, excluding stroke width.'};
 }
-function shapeSvg(s){if(s.kind==='circle')return `<circle cx="${s.x}" cy="${-s.y}" r="${s.r}"/>`;if(s.kind==='rect')return `<rect x="${s.x-s.w/2}" y="${-s.y-s.h/2}" width="${s.w}" height="${s.h}"/>`;if(s.kind==='capsule')return `<path d="M${s.a.x},${-s.a.y} L${s.b.x},${-s.b.y}" fill="none" stroke="currentColor" stroke-width="${s.r*2}" stroke-linecap="round"/>`;if(s.kind==='polygon')return `<polygon points="${s.points.map(p=>p.x+','+-p.y).join(' ')}"/>`;if(s.kind==='union')return s.shapes.map(shapeSvg).join('');return '';}
+function shapeSvg(s){if(s.kind==='arc')return `<path d="M${s.a.x},${-s.a.y} A${s.radius},${s.radius} 0 ${s.sweep>Math.PI?1:0},${s.dir<0?1:0} ${s.b.x},${-s.b.y}" fill="none" stroke="currentColor" stroke-width="${s.r*2}" stroke-linecap="round"/>`;if(s.kind==='circle')return `<circle cx="${s.x}" cy="${-s.y}" r="${s.r}"/>`;if(s.kind==='rect')return `<rect x="${s.x-s.w/2}" y="${-s.y-s.h/2}" width="${s.w}" height="${s.h}"/>`;if(s.kind==='capsule')return `<path d="M${s.a.x},${-s.a.y} L${s.b.x},${-s.b.y}" fill="none" stroke="currentColor" stroke-width="${s.r*2}" stroke-linecap="round"/>`;if(s.kind==='polygon')return `<polygon points="${s.points.map(p=>p.x+','+-p.y).join(' ')}"/>`;if(s.kind==='union')return s.shapes.map(shapeSvg).join('');return '';}
 export function overlaySvg(copper,paste,mask,catalog,outline){const w=outline.widthMm??30,h=outline.heightMm??25,x=outline.originMm?.[0]??0,y=-(outline.originMm?.[1]??0);let s=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x-2} ${y-2} ${w+4} ${h+5}" width="1000" height="${1000*(h+5)/(w+4)}"><rect x="${x-2}" y="${y-2}" width="${w+4}" height="${h+5}" fill="#f8fafc"/><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#e4efe8" stroke="#344054" stroke-width=".1"/>`;
  for(const [g,color,opacity]of [[copper,'#bb7f20',1],[mask,'#0692c2',.32],[paste,'#e34687',.7]])s+=`<g fill="${color}" color="${color}" opacity="${opacity}">${g.shapes.map(shapeSvg).join('')}</g>`;
  for(const v of catalog.vias)s+=`<circle cx="${v.x}" cy="${-v.y}" r="${v.hole/2}" fill="white" stroke="#1d2939" stroke-width=".03"/>`;

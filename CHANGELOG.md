@@ -1,5 +1,93 @@
 # 变更记录 / Changelog
 
+## 0.12.0-alpha.1 · CopperBrief · 2026-12-17
+
+- Rename the project and archives. Keep the jlc-eda launcher, client profiles, marketplace ID and MCP names. [Upgrade guide](README.md#upgrading).
+- Ship the dev.52 two-layer planner, native copy workflows and manufacturing checks with 37 MCP tools and a separate design-board CLI.
+- Update SDK, validation and transitive dependencies. See [release notes](docs/releases/0.12.0-alpha.1.md).
+
+## 0.12.0-p4.0-dev.52 · Local candidate
+
+- 在局部重布预筛时匹配地铜回程的起止焊盘、接触层和换层次数。显示逐条增量，在开启工作副本之前剔除预计退化的候选。最终验收仍用实际重开后的制造文件。
+
+- 显式选择供电目标可改接一条同网支路，同时检查供电链、驱动回地、去耦、过孔和邻网参考地。在同板框上逐一切换回程与铜层，保留原件。
+
+- 联合调位从实际绕行和换层中选择功能组与独立阻容。增加对称贴片的背面试算，将背面候选排除在自动写入之外。
+
+- 可按信号组比较参考地，核实实际通孔接入层、回程和覆盖率。新模式从完整关盘证据推导目标，保持未选网络和设计规则。
+
+## 0.12.0-p4.0-dev.51 · Local candidate
+
+- 从独立评价绑定真实焊盘、设计回执及受保护的铜线，生成可复核的局部试验任务。只对显式请求启用。
+- 试算同面信号和一条可调整供电支路，按全板代价、去耦和估计回流筛选。在隐藏副本关盘重开、核对真实铜线和钻孔后择优，缺证保留原工程。
+
+- 会话列表的工作路径编码损坏时，只有已返回且身份唯一的隐藏会话可以用编辑器的只读路径记录复核。丝印副本尚未建基线且没有提交过修改时，可以继续原任务。保留首次异常回执。
+
+## 0.12.0-p4.0-dev.50 · Local candidate
+
+- 从完整验收记录只读导出主控板的工程身份、接口位姿、逐脚连接、实线与回地证据。允许从已采用的调位版继续设计。
+
+## 0.12.0-p4.0-dev.49 · Local candidate
+
+- 自由组合支持显式选择 CH32V003F4P6，核对 TSSOP20、复位、SWIO、时钟与容量。对夹有信号脚的紧邻电源和地脚保护同层去耦，按实测支路调整摆位。
+
+- 按当前工程的铺铜间距和板边规则预测参考地。保留原生布线规则，试布与实摆后都记录预测依据、逐网缺口和位置。
+
+- 新增实摆后补地、按实测分支选择电阻朝向和供电树、下载口与减孔复验。保留预筛选未过与真实重开后择优两类结果。
+
+## 0.12.0-p4.0-dev.48 · Local candidate
+
+- 以重开的 Gerber 和 NC 为依据对外设板调位重布。保留原版和所有独立验证结果，按实际路径选择交付件。
+
+- 从中文向导组合传感、显示、干接点、串口与低压指示灯。加入 ATtiny804、1604，检查程序空间、SRAM、引脚与共线设备地址。根据相向符号的实际间距调整端口，给竖直电阻、电容和开关管的端口图形留出空间。已生成的工程仍按原绘制记录复核。
+- 超过 32 条支路的组合板按完整网络分批落线。尝试合并同网分支的近重叠出线和修整极短折线。首批回读丢段会中止续写，满足唯一归属与完整保全条件时关闭失败副本。
+
+- 外设板生成工程评价页与逐网数据。分开列出实铜回地、信号参考地、过孔、支路、并行范围、排针方向和封装间距。未确认装配或制造放行。
+
+## 0.12.0-p4.0-dev.47 · Local candidate
+
+- 低压外设板按串行总线组合与程序空间选择 ATtiny202、402 或 404。支持外部 3.3 V 或从 5 V 经板上 MCP1700 供电。
+- 按总线电容和对端条件检查 I²C 上拉、SPI 时钟与片选，核对器件库型号和封装。
+- 中文向导新增 I²C、双总线与 SPI 三种外设板需求。按真实引脚生成原理图，保留分区说明与垂直端口标签。
+- 联合试布按去耦、稳压器、端口与预计回地路径比较位置和朝向。使用重开的双面铜层和钻孔复核接地路径。
+- 原生坐标回读后若间距检查未过，允许在相同规则下改变搜索步长。保留之前的失败记录，禁止对已发出的布线请求重复写入。
+- 解析多象限圆弧时核对中心舍入和原始端点。超出文件分辨率的偏差保留为错误。
+
+## 0.12.0-p4.0-dev.46 · Local candidate
+
+- 在中文向导中新增 ATtiny402 双层测温辅助板。包含外部稳压供电、去耦、ADC、UPDI、同电平 UART、按键和指示灯低侧驱动。
+- 主控与外围件按实测焊盘形成候选，按试布结果调位重试。回读显式供电、采集与栅极支路。只对用过的模型和工况报告软件检查结果。
+- 原理图网名避让端口，合并共线段时保留同网过孔接点。贴装表兼容与原生器件名称、型号、订货号完全一致的组合名。
+
+## 0.12.0-p4.0-dev.45 · Local candidate
+
+- 新增三类低压双层信号板的离线需求表和参数筛选。器件及网表与原生工程逐项核对。
+- 接入联合试摆与试布、双面铺地、隔离位号修复与制造检查。按实际物料、铜层、开窗和 NC 复验。硬件仍需实测。
+- 电路的网络可选 `busY` 属性，按实读引脚生成分支，与 `junction` 互斥。
+
+## 0.12.0-p3.1 · 2026-12-14
+
+- Verify the complete endpoint graph, including named supply and return pairs. Keep the upstream attempt and any local fallback separate.
+- Try same-layer paths first. Reorder competing links and test the orientation of an unlocked supply capacitor when vias suggest a possible improvement.
+- Recheck local proposals with the external checker and the project rule matrix. Split same-net junctions and recompute connected nets. Preview both placements and compare unique copper length and via count.
+
+## 0.12.0-p2.1 · 2026-12-13
+
+- Preview constrained placements for small unrouted two-layer boards. Project actual pad positions, preserve fixed components and report conflicts.
+- Compare local candidates with optional offline satellite and global placement. Screen candidates with the same requested connections and return a local HTML report. No board edits.
+
+## 0.12.0-p1.1 · 2026-12-13
+
+- Add a local single-board snapshot with independently bound symbol pins, pads, geometry, locks, copper and rule evidence. Preserve source fingerprints across fresh inspection copies.
+- Report unresolved ownership and enclosure clearances. Qualify a fixed supply and return pair against an optional, checksum-pinned offline solver on macOS arm64. All generated inputs remain read-only.
+
+## 0.12.0-p0.1 · 2026-12-13
+
+- Provide one relocatable launcher with separate Codex, Claude Code and dsh profiles, a shared workflow guide and 35 unchanged tools. See QUICKSTART.md in the archive root.
+- Check the profile before each operation and ignore the host's Electron Node mode when launching the EDA client.
+- Validate the template before reserving output. Coordinate writes across temporary folders and aliases. Preserve pending actions after a crash.
+- Report MCP progress, skip cancelled queue entries and expose read-only journal summaries. Board qualification remains specific to each workflow and editor version.
+
 ## 0.11.0-dev.a31-r4 · 2026-11-20
 
 - Bind ordinary through-via dimensions to the board archive when the native getter reports tenths of a mil.
