@@ -1,0 +1,380 @@
+@font-face {
+  font-family: Space;
+  font-weight: 300 700;
+  font-display: swap;
+  src: url('fonts/space-grotesk.woff2') format('woff2');
+}
+@font-face {
+  font-family: Plex;
+  font-weight: 500;
+  font-display: swap;
+  src: url('fonts/ibm-plex-mono.woff2') format('woff2');
+}
+@font-face {
+  font-family: Inter;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('fonts/inter.woff2') format('woff2');
+}
+:root {
+  color-scheme: dark;
+  --mint: #58ebc6;
+  --line: #243941;
+  --fg: #edf6fa;
+  --muted: #a9bfc9;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  font:
+    15px/1.55 Inter,
+    'PingFang SC',
+    sans-serif;
+  color: var(--fg);
+  background: #060e15;
+}
+main {
+  max-width: 1140px;
+  margin: auto;
+  padding: 0 30px 44px;
+}
+button,
+select {
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  background: #10212b;
+  border: 1px solid #283f48;
+  padding: 7px 14px;
+  border-radius: 8px;
+}
+button:hover,
+button:focus-visible,
+a:focus-visible,
+select:focus-visible {
+  outline: 1px solid #58ebc6;
+}
+a {
+  color: var(--mint);
+  text-underline-offset: 4px;
+  text-decoration-thickness: 1px;
+}
+header,
+nav,
+.row,
+.bar,
+.title,
+.links {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+header {
+  justify-content: space-between;
+  padding: 21px 0;
+}
+header strong {
+  font:
+    600 20px Space,
+    Inter,
+    sans-serif;
+}
+header span {
+  font:
+    14px Plex,
+    monospace;
+  color: var(--muted);
+}
+header a {
+  font-weight: 570;
+}
+#frame {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.stage {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #07131c;
+  overflow: hidden;
+}
+nav {
+  gap: 6px;
+  padding: 0 18px 17px;
+}
+nav button {
+  flex: 1;
+  font-size: 14px;
+  border: none;
+  background: #10212b;
+  line-height: 1.8;
+}
+button[aria-pressed='true'] {
+  background: #16423f;
+  color: #6cf2d3;
+}
+.bar {
+  padding: 13px 18px 16px;
+  border-top: 1px solid var(--line);
+}
+.bar input {
+  flex: 1;
+  min-width: 60px;
+  accent-color: var(--mint);
+  cursor: pointer;
+}
+.bar button {
+  min-width: 80px;
+  font-weight: 650;
+  background: var(--mint);
+  color: #05191f;
+  padding: 7px 10px;
+  border: none;
+}
+.bar output {
+  font:
+    14px Plex,
+    monospace;
+  color: var(--muted);
+}
+.note {
+  color: var(--muted);
+  font-size: 14px;
+  margin: 15px 0 0;
+}
+#inspect {
+  margin-top: 42px;
+  border-top: 1px solid var(--line);
+  padding-top: 30px;
+}
+.title {
+  justify-content: space-between;
+  margin: 0 0 21px;
+}
+h2 {
+  font:
+    630 30px/1.3 Space,
+    'PingFang SC',
+    sans-serif;
+  margin: 0;
+  letter-spacing: -0.5px;
+}
+details {
+  margin-top: 20px;
+}
+summary {
+  cursor: pointer;
+  color: #9eb8c3;
+}
+summary:hover {
+  color: var(--mint);
+}
+.title select {
+  font:
+    17px Plex,
+    monospace;
+  min-width: 136px;
+  color: var(--mint);
+}
+.title label {
+  color: var(--muted);
+}
+.focus {
+  display: grid;
+  grid-template-columns: 1.38fr 1fr;
+  gap: 35px;
+  align-items: center;
+}
+#board {
+  width: 100%;
+  background: #081722;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  display: block;
+  cursor: crosshair;
+}
+#facts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 21px 12px;
+}
+#facts strong {
+  display: block;
+  font:
+    650 25px Space,
+    Inter,
+    sans-serif;
+  margin-top: 4px;
+}
+#facts section {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+#facts .wide {
+  grid-column: 1/-1;
+}
+#facts section small {
+  font-size: 14px;
+  color: var(--muted);
+}
+#facts p {
+  font:
+    16px/1.8 Plex,
+    monospace;
+  margin: 7px 0;
+}
+.key {
+  display: flex;
+  gap: 20px;
+  font-size: 14px;
+  margin: 14px 0;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.key span:before {
+  content: '';
+  display: inline-block;
+  width: 22px;
+  height: 3px;
+  margin-right: 7px;
+  background: var(--mint);
+  vertical-align: middle;
+}
+.key span:nth-child(2):before {
+  background: #ffc373;
+}
+.key span:nth-child(3):before {
+  width: 8px;
+  height: 8px;
+  background: none;
+  border: 2px solid #fff;
+  border-radius: 50%;
+}
+.links {
+  gap: 20px;
+  margin-top: 17px;
+}
+.links a {
+  white-space: nowrap;
+}
+@media (max-width: 760px) {
+  main {
+    padding: 0 14px 34px;
+  }
+  .row,
+  header {
+    gap: 10px;
+  }
+  .row {
+    font-size: 14px;
+  }
+  header span {
+    display: none;
+  }
+  header {
+    padding: 14px 0;
+  }
+  header strong {
+    font-size: 17px;
+  }
+  .focus {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+  .bar {
+    padding: 12px 10px;
+    gap: 7px;
+  }
+  .bar button {
+    min-width: 58px;
+    font-size: 13px;
+  }
+  .bar output {
+    font-size: 11px;
+  }
+  nav {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    padding: 0 10px 10px;
+  }
+  nav button {
+    padding: 6px 1px;
+    font-size: 13px;
+  }
+  h2 {
+    font-size: 23px;
+  }
+  .title {
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+  .title select {
+    min-width: 100px;
+  }
+  #inspect {
+    padding-top: 20px;
+    margin-top: 26px;
+  }
+  .note {
+    font-size: 13px;
+  }
+  .key {
+    gap: 10px;
+    font-size: 13px;
+  }
+}
+
+.screen {
+  width: 100%;
+  aspect-ratio: 1200/577;
+  overflow: hidden;
+}
+.playcopy {
+  display: none;
+}
+@media (max-width: 640px) {
+  .screen {
+    aspect-ratio: 710/488;
+  }
+  #frame {
+    width: 169.014%;
+    margin-left: -65.9%;
+    margin-top: -12.7%;
+  }
+  .playcopy {
+    display: block;
+    margin: 11px 15px 14px;
+    font-size: 14px;
+    line-height: 1.55;
+    color: #d1e6ec;
+    min-height: 63px;
+  }
+  .playcopy b {
+    font-weight: 600;
+    color: var(--mint);
+    display: block;
+    font-size: 16px;
+  }
+  nav {
+    padding-bottom: 12px;
+  }
+}
+
+header strong a {
+  color: inherit;
+  text-decoration: none;
+}
+footer {
+  margin-top: 24px;
+  display: flex;
+  gap: 1em;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+footer a {
+  color: var(--muted);
+}

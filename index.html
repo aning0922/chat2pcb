@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Chat2PCB · Interactive ATtiny404 PCB demo</title>
+    <meta
+      name="description"
+      content="Follow a two-layer board from a design brief to fabrication files, then inspect the traces, vias and pins on all 17 nets."
+    />
+    <meta name="theme-color" content="#060e15" />
+    <meta name="referrer" content="no-referrer" />
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div class="row">
+          <strong><a href="https://github.com/aning0922/chat2pcb">Chat2PCB</a></strong
+          ><span>ATtiny404 / 18 s</span>
+        </div>
+        <div class="row"><a id="jump" href="#inspect"></a><button id="lang"></button></div>
+      </header>
+      <noscript
+        >Enable JavaScript to play the demo. <a href="assets/panel-pcb.png">View the PCB</a></noscript
+      >
+      <p id="status" role="status">Loading Chat2PCB…</p>
+      <div class="stage">
+        <div class="screen">
+          <canvas id="frame" width="1200" height="672" aria-label="ATtiny404"></canvas>
+        </div>
+        <div class="playcopy" id="mobile-copy"></div>
+        <div class="bar">
+          <button id="play"></button
+          ><input
+            type="range"
+            min="0"
+            max="18"
+            step=".01"
+            value="0"
+            id="seek"
+            aria-label="Time"
+          /><output id="counter"></output>
+        </div>
+        <nav id="chapters"></nav>
+      </div>
+      <p class="note" id="caption"></p>
+      <section id="inspect">
+        <div class="title">
+          <h2 id="title"></h2>
+          <div class="row">
+            <label for="net" id="netLabel"></label
+            ><select id="net"></select>
+          </div>
+        </div>
+        <div class="focus">
+          <div>
+            <canvas width="1320" height="1036" id="board" aria-label="PCB"></canvas>
+            <div class="key" id="legend"></div>
+          </div>
+          <div>
+            <div id="facts" aria-live="polite"></div>
+            <div class="links">
+              <a href="assets/panel-schematic.png" id="sheetLink"></a
+              ><a href="assets/panel-pcb.png" id="pcbLink"></a>
+            </div>
+          </div>
+        </div>
+        <p id="fine" class="note"></p>
+      </section>
+      <footer>
+        <a href="https://github.com/aning0922/chat2pcb" id="repo">View on GitHub</a
+        ><a href="LICENSE.txt">MIT</a><a href="fonts/Inter-LICENSE.txt">Inter</a
+        ><a href="fonts/IBM-Plex-Mono-LICENSE.txt">IBM Plex Mono</a
+        ><a href="fonts/Space-Grotesk-LICENSE.txt">Space Grotesk</a>
+      </footer>
+    </main>
+  </body>
+</html>
