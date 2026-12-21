@@ -2,11 +2,11 @@
 
 ## 2026-12-17 · CopperBrief 0.12.0-alpha.1
 
-The dev.52 lockfile returned nine affected packages under full npm audit. We pinned the MCP SDK at 1.32.2 and Zod at 4.6.7, retaining the v3 compatibility API for the schema converter. We refreshed @hono/node-server, body-parser, cross-spawn, fast-uri, hono, ip-address and qs. The resulting full lockfile audit reported zero findings on that date. The 37 published schemas still match their frozen definitions. This check covers known package advisories. Limit inputs to trusted files and reasonable sizes, including with the compatibility API. The runtime bundles dependencies listed in [third-party notices](../THIRD_PARTY_NOTICES.txt).
+The previous lockfile returned nine affected packages under full npm audit. We pinned the MCP SDK at 1.32.2 and Zod at 4.6.7, retaining the v3 compatibility API for the schema converter. We refreshed @hono/node-server, body-parser, cross-spawn, fast-uri, hono, ip-address and qs. The resulting full lockfile audit reported zero findings on that date. The 37 published schemas still match their frozen definitions. This check covers known package advisories. Limit inputs to trusted files and reasonable sizes, including with the compatibility API. The runtime bundles dependencies listed in [third-party notices](../THIRD_PARTY_NOTICES.txt).
 
-## 2026-11-20 · 0.11.0-dev.a31-r4
+## 2026-11-20 · Earlier source revision
 
-The full `npm audit --json` for the source lockfile reported **3 high and 5 moderate** findings, including development dependencies. The A31-r4 source sync uses the same dependency versions as the preceding public source revision.
+The full `npm audit --json` for the source lockfile reported **3 high and 5 moderate** findings, including development dependencies. That source revision uses the same dependency versions as the preceding public source revision.
 
 | Audit severity | Packages with code in the built runtime | Other packages in the lockfile |
 |---|---|---|

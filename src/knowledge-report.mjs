@@ -92,13 +92,9 @@ function audit(result,b,i){
 }
 
 export function knowledgeReport(r){
-  const bank=r.bank;
-  const head=nav(['完整测量与指纹','review.json'])+'<p>研究库含 '+bank.projects+' 个项目、'+bank.size+
-    ' 组回路，其中信号 '+bank.kind.signal+' 组、去耦 '+bank.kind.bypass+' 组。仅 '+bank.zeroDrc+
-    ' 组来自编辑器报项为零的样板。相似度和复核阈值都不能作为设计合格依据。</p>';
+  const head=nav(['完整测量与指纹','review.json'])+'<p>以下建议仅供复核。请结合本板的引脚、走线和制造文件判断。</p>';
   const body=r.mode==='replay'?
-    '<section><h2>封存案例复算</h2><p>研发组 '+r.regression.boards+' 份板图，'+r.regression.rules+' 项指标，复算 '+
-      r.regression.measurements+' 条记录。'+r.regression.loops+' 组回路逐一检索，共核对 '+r.regression.neighbors+' 个跨项目参照。</p>'+table('编号|任务|原工具|独立建议|原因|变动接口',r.records.map(t=>[
+    '<section><h2>本地复核包校验</h2><p>归档记录已按随包规则复算。</p>'+table('编号|任务|原工具|独立建议|原因|变动接口',r.records.map(t=>[
       e(t.id),e(t.label),tr(choices,t.after.legacyChoice),tr(votes,t.comparison.decision),why(t.comparison),join(t.ports)]))+
     '</section>'+r.records.map(t=>'<section><details><summary>'+e(t.id)+' · '+e(t.label)+'</summary>'+
       measurements([t.before,t.after],t.comparison)+'</details></section>').join(''):

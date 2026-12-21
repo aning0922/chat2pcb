@@ -7,13 +7,13 @@
 | 自包含离线单元与模拟协议 | `npm --prefix "$PROJECT_ROOT" test` | 合成 fixture、原几何测试、路径/状态/网络/原生脚本拒绝行为、搬迁 bundle。无 EDA 调用；跳过/待做/取消非零即失败。 |
 | 编译公共 MCP | `npm --prefix "$PROJECT_ROOT" run test:protocol` | MCP initialize、tools/list、37 schema 与冻结基线逐项比对、37 个非法输入拒绝、模拟 doctor、CLI 调用哨兵。不是实机或实际宿主资格。 |
 | 私有真实捕获资料回归 | `npm --prefix "$PROJECT_ROOT" run test:fixtures` | 下列所有环境变量必须存在；缺失立即非零退出，不能默默跳过。不是重新运行 EDA。 |
-| 真实 EDA 集成 | 人工/受控环境，见 RC 实例 | macOS + 已验证版本、可用账户/库与稳定宿主界面能力；A6–A9-R1 在 4.1.71 有限定实机结果，4.1.105 的 A10 与 A11 后台宿主已有独立实测，见 [开发进展](development-status.md)。 |
+| 真实 EDA 集成 | 人工/受控环境，见 RC 实例 | macOS + 已验证版本、可用账户/库与稳定宿主界面能力；使用匹配的本地环境，见 [当前支持范围](development-status.md)。 |
 
 私有资料组要求 `MANUFACTURING_FIXTURE_DIRECTORY`（旧 10 件/25 孔制造捕获）、`PASSIVE_MANUFACTURING_FIXTURE_DIRECTORY`（B 阻容修改后 13 件/28 孔、保留其当时 C5 告警的制造捕获）、`INCREMENTAL_NATIVE_ADOPTION_FIXTURE`（实际模型采用 JSON，同目录真实 work-project.json）、`INCREMENTAL_CLOSED_WORK_FIXTURE`（真实 closed work-project.json，其来源文件均可读取）、`PASSIVE_REAL_FIXTURE`（原阻容模型/计划回归 JSON）。这些不是任意新板都可替代的测试资料，不随公开仓库分发。不得因新板不满足旧计数而改写旧 journal。没有私有资料时使用默认离线组，并报告该组未执行。
 
 测试启动器把两个制造目录复制到全新临时目录后才运行分析器；原捕获资料不写回。closed 测试也创建自己的临时副本，其模拟 journal 仅是软件反例，不能作为真实 EDA 保存证据。其余私有模型测试只读输入。公开 fixture 的来源见 `tests/fixtures/README.md`。
 
-历史依赖旧工作台 artifacts 的测试没有假装迁移成功；完整迁移/排除清单见 `test-inventory.json`。本轮没有重跑此前 164 项实机资料回归，也不把 0.10.0 的资格算入 Alpha 当前测试数。
+离线与受控测试的历史分组见 `test-inventory.json`。每次验证都应记录使用的版本和输入范围。
 
 ## 干净构建与解包检查
 

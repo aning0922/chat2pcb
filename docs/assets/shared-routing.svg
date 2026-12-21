@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="457" viewBox="0 0 1120 457" role="img" aria-labelledby="title desc">
+<title id="title">Shared I²C routing with the same board and placement</title>
+<desc id="desc">Both diagrams show the same area at the same scale. The rerouted data path no longer needs two vias. Opposite-layer ground coverage along the clock trace rises from 65.7% to 88.4%. Board-wide length increases by 2.08 mm. Pads and line widths are simplified.</desc>
+<defs><pattern id="dots" width="19" height="19" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1.15" fill="#335361"/></pattern></defs>
+<rect width="1120" height="457" rx="18" fill="#102632"/>
+<path d="M560 24V389M25 404H1095" stroke="#385462"/>
+<g fill="#e9f3f5" font-family="Arial, Helvetica, sans-serif">
+<g transform="translate(0,0)">
+<text x="32" y="46" font-size="25" font-weight="bold" fill="#f4fafb">Original</text>
+<text x="528" y="46" text-anchor="end" font-size="21" fill="#cbdadb">12 vias   /   494.47 mm</text>
+<rect x="25" y="71" width="510" height="317" fill="url(#dots)" rx="12"/>
+<rect x="25" y="114" width="176" height="39" rx="7" fill="#101f2b" stroke="#63828e" stroke-width="1.5"/>
+<text x="113" y="94" text-anchor="middle" font-size="18" font-weight="bold">J4</text>
+<rect x="228" y="114" width="176" height="39" rx="7" fill="#101f2b" stroke="#63828e" stroke-width="1.5"/>
+<text x="316" y="94" text-anchor="middle" font-size="18" font-weight="bold">J3</text>
+<path d="M285.4 133.6L292.7 133.6M285.4 133.6L263.4 111.6M113.5 111.6L263.4 111.6M98.8 126.2L113.5 111.6M97.3 126.2L98.8 126.2M90.0 133.6L97.3 126.2M310.6 189.8L354.5 189.8" fill="none" stroke="#0a1b29" stroke-width="9" stroke-linecap="round"/>
+<path d="M285.4 133.6L292.7 133.6M285.4 133.6L263.4 111.6M113.5 111.6L263.4 111.6M98.8 126.2L113.5 111.6M97.3 126.2L98.8 126.2M90.0 133.6L97.3 126.2M310.6 189.8L354.5 189.8" fill="none" stroke="#60ead1" stroke-width="4.5" stroke-linecap="round" stroke-dasharray="7 7"/>
+<path d="M331.1 133.6L338.4 133.6M309.1 155.5L331.1 133.6M159.2 155.5L309.1 155.5M159.2 155.5L144.6 140.9M143.0 140.9L144.6 140.9M135.7 133.6L143.0 140.9" fill="none" stroke="#0a1b29" stroke-width="9" stroke-linecap="round"/>
+<path d="M331.1 133.6L338.4 133.6M309.1 155.5L331.1 133.6M159.2 155.5L309.1 155.5M159.2 155.5L144.6 140.9M143.0 140.9L144.6 140.9M135.7 133.6L143.0 140.9" fill="none" stroke="#ffb76e" stroke-width="4.5" stroke-linecap="round" stroke-dasharray="7 7"/>
+<path d="M292.3 134.0L292.7 133.6M292.3 190.2L292.3 134.0M292.3 190.2L292.6 189.8M292.6 189.8L310.6 189.8M354.5 193.5L354.5 189.8M453.3 292.2L354.5 193.5M453.3 306.8L453.3 292.2M464.2 317.8L453.3 306.8" fill="none" stroke="#0a1b29" stroke-width="9" stroke-linecap="round"/>
+<path d="M292.3 134.0L292.7 133.6M292.3 190.2L292.3 134.0M292.3 190.2L292.6 189.8M292.6 189.8L310.6 189.8M354.5 193.5L354.5 189.8M453.3 292.2L354.5 193.5M453.3 306.8L453.3 292.2M464.2 317.8L453.3 306.8" fill="none" stroke="#60ead1" stroke-width="4.5" stroke-linecap="round"/>
+<path d="M334.5 137.5L338.4 133.6M334.5 186.9L334.5 137.5M444.2 296.6L334.5 186.9M444.2 304.0L444.2 296.6M436.9 311.3L444.2 304.0M436.9 322.2L436.9 311.3M451.5 336.9L436.9 322.2M451.5 336.9L460.4 336.9M464.2 340.7L460.4 336.9" fill="none" stroke="#0a1b29" stroke-width="9" stroke-linecap="round"/>
+<path d="M334.5 137.5L338.4 133.6M334.5 186.9L334.5 137.5M444.2 296.6L334.5 186.9M444.2 304.0L444.2 296.6M436.9 311.3L444.2 304.0M436.9 322.2L436.9 311.3M451.5 336.9L436.9 322.2M451.5 336.9L460.4 336.9M464.2 340.7L460.4 336.9" fill="none" stroke="#ffb76e" stroke-width="4.5" stroke-linecap="round"/>
+<circle cx="44.4" cy="133.56" r="10" fill="#102532" stroke="#6a8490" stroke-width="4"/>
+<circle cx="90.1" cy="133.56" r="10" fill="#102532" stroke="#60ead1" stroke-width="4"/>
+<circle cx="135.9" cy="133.56" r="10" fill="#102532" stroke="#ffb76e" stroke-width="4"/>
+<circle cx="181.6" cy="133.56" r="10" fill="#102532" stroke="#6a8490" stroke-width="4"/>
+<circle cx="247.4" cy="133.56" r="10" fill="#102532" stroke="#6a8490" stroke-width="4"/>
+<circle cx="293.1" cy="133.56" r="10" fill="#102532" stroke="#60ead1" stroke-width="4"/>
+<circle cx="338.9" cy="133.56" r="10" fill="#102532" stroke="#ffb76e" stroke-width="4"/>
+<circle cx="384.6" cy="133.56" r="10" fill="#102532" stroke="#6a8490" stroke-width="4"/>
+<circle cx="310.6" cy="189.8" r="7.5" fill="#0d202b" stroke="#60ead1" stroke-width="4"/>
+<circle cx="354.5" cy="189.8" r="7.5" fill="#0d202b" stroke="#60ead1" stroke-width="4"/>
+<rect x="499" y="291" width="41" height="77" rx="6" fill="#102531" stroke="#63828e"/>
+<text x="519" y="275" font-size="18" text-anchor="middle" font-weight="bold">U1</text>
+<rect x="446" y="312" width="36" height="12" rx="5" fill="#60ead1"/>
+<text x="519" y="324" font-size="17" text-anchor="middle">8</text>
+<rect x="446" y="335" width="36" height="12" rx="5" fill="#ffb76e"/>
+<text x="519" y="347" font-size="17" text-anchor="middle">9</text>
+<g font-size="19"><text x="53" y="302" fill="#9eb6c0">SCL over ground</text>
+<text x="51" y="352" font-size="40" font-weight="bold" fill="#ffba78">65.7%</text></g></g>
+<g transform="translate(560,0)">
+<text x="32" y="46" font-size="25" font-weight="bold" fill="#f4fafb">Rerouted</text>
+<text x="528" y="46" text-anchor="end" font-size="21" fill="#cbdadb">10 vias   /   496.55 mm</text>
+<rect x="25" y="71" width="510" height="317" fill="url(#dots)" rx="12"/>
+<rect x="25" y="114" width="176" height="39" rx="7" fill="#101f2b" stroke="#63828e" stroke-width="1.5"/>
+<text x="113" y="94" text-anchor="middle" font-size="18" font-weight="bold">J4</text>
+<rect x="228" y="114" width="176" height="39" rx="7" fill="#101f2b" stroke="#63828e" stroke-width="1.5"/>
+<text x="316" y="94" text-anchor="middle" font-size="18" font-weight="bold">J3</text>
+<path d="M290.2 136.0L292.7 133.6M290.2 141.8L290.2 136.0M265.5 166.5L290.2 141.8M122.9 166.5L265.5 166.5M90.0 133.6L122.9 166.5" fill="none" stroke="#0a1b29" stroke-width="9" stroke-linecap="round"/>
+<path d="M290.2 136.0L292.7 133.6M290.2 141.8L290.2 136.0M265.5 166.5L290.2 141.8M122.9 166.5L265.5 166.5M90.0 133.6L122.9 166.5" fill="none" stroke="#60ead1" stroke-width="4.5" stroke-linecap="round" stroke-dasharray="7 7"/>
+<path d="M338.4 133.6L332.9 128.1M330.4 128.1L332.9 128.1M330.4 128.1L311.2 108.9M160.4 108.9L311.2 108.9M135.7 133.6L160.4 108.9" fill="none" stroke="#0a1b29" stroke-width="9" stroke-linecap="round"/>
+<path d="M338.4 133.6L332.9 128.1M330.4 128.1L332.9 128.1M330.4 128.1L311.2 108.9M160.4 108.9L311.2 108.9M135.7 133.6L160.4 108.9" fill="none" stroke="#ffb76e" stroke-width="4.5" stroke-linecap="round" stroke-dasharray="7 7"/>
+<path d="M292.3 134.0L292.7 133.6M292.3 190.2L292.3 134.0M299.2 197.1L292.3 190.2M299.2 197.1L299.6 197.1M302.4 199.9L299.6 197.1M302.4 199.9L346.3 199.9M464.2 317.8L346.3 199.9" fill="none" stroke="#0a1b29" stroke-width="9" stroke-linecap="round"/>
+<path d="M292.3 134.0L292.7 133.6M292.3 190.2L292.3 134.0M299.2 197.1L292.3 190.2M299.2 197.1L299.6 197.1M302.4 199.9L299.6 197.1M302.4 199.9L346.3 199.9M464.2 317.8L346.3 199.9" fill="none" stroke="#60ead1" stroke-width="4.5" stroke-linecap="round"/>
+<path d="M334.5 137.5L338.4 133.6M334.5 186.9L334.5 137.5M334.6 187.1L334.5 186.9M334.6 187.1L343.5 187.1M349.0 192.5L343.5 187.1M349.0 192.5L371.0 192.5M488.9 310.5L371.0 192.5M488.9 327.0L488.9 310.5M475.2 340.7L488.9 327.0M464.2 340.7L475.2 340.7" fill="none" stroke="#0a1b29" stroke-width="9" stroke-linecap="round"/>
+<path d="M334.5 137.5L338.4 133.6M334.5 186.9L334.5 137.5M334.6 187.1L334.5 186.9M334.6 187.1L343.5 187.1M349.0 192.5L343.5 187.1M349.0 192.5L371.0 192.5M488.9 310.5L371.0 192.5M488.9 327.0L488.9 310.5M475.2 340.7L488.9 327.0M464.2 340.7L475.2 340.7" fill="none" stroke="#ffb76e" stroke-width="4.5" stroke-linecap="round"/>
+<circle cx="44.4" cy="133.56" r="10" fill="#102532" stroke="#6a8490" stroke-width="4"/>
+<circle cx="90.1" cy="133.56" r="10" fill="#102532" stroke="#60ead1" stroke-width="4"/>
+<circle cx="135.9" cy="133.56" r="10" fill="#102532" stroke="#ffb76e" stroke-width="4"/>
+<circle cx="181.6" cy="133.56" r="10" fill="#102532" stroke="#6a8490" stroke-width="4"/>
+<circle cx="247.4" cy="133.56" r="10" fill="#102532" stroke="#6a8490" stroke-width="4"/>
+<circle cx="293.1" cy="133.56" r="10" fill="#102532" stroke="#60ead1" stroke-width="4"/>
+<circle cx="338.9" cy="133.56" r="10" fill="#102532" stroke="#ffb76e" stroke-width="4"/>
+<circle cx="384.6" cy="133.56" r="10" fill="#102532" stroke="#6a8490" stroke-width="4"/>
+<rect x="499" y="291" width="41" height="77" rx="6" fill="#102531" stroke="#63828e"/>
+<text x="519" y="275" font-size="18" text-anchor="middle" font-weight="bold">U1</text>
+<rect x="446" y="312" width="36" height="12" rx="5" fill="#60ead1"/>
+<text x="519" y="324" font-size="17" text-anchor="middle">8</text>
+<rect x="446" y="335" width="36" height="12" rx="5" fill="#ffb76e"/>
+<text x="519" y="347" font-size="17" text-anchor="middle">9</text>
+<g font-size="19"><text x="53" y="302" fill="#9eb6c0">SCL over ground</text>
+<text x="51" y="352" font-size="40" font-weight="bold" fill="#ffba78">88.4%</text></g></g>
+<g font-size="19" font-weight="bold">
+<circle cx="52" cy="430" r="6" fill="#60ead1"/><text x="68" y="437">SDA</text>
+<circle cx="164" cy="430" r="6" fill="#ffb76e"/><text x="180" y="437">SCL</text>
+<path d="M322 430h40" stroke="#e9f3f5" stroke-width="4"/><text x="375" y="437">Top</text>
+<path d="M460 430h40" stroke="#e9f3f5" stroke-width="4" stroke-dasharray="7 5"/><text x="515" y="437">Bottom</text>
+<circle cx="647" cy="430" r="7" stroke="#60ead1" stroke-width="3" fill="#102632"/><text x="664" y="437">Via</text>
+<text x="1082" y="437" text-anchor="end" fill="#b9d1db" font-weight="normal">ATtiny1604   /   54 × 40 mm</text>
+</g></g></svg>

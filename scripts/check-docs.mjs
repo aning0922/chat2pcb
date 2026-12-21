@@ -41,7 +41,7 @@ for(const [name,text,other,reference]of [['README.zh-CN.md',zh,'README.md',zhRef
    unexpected: listedTools.filter((tool, index) => !expectedTools.includes(tool) || tool === listedTools[index - 1])});
  }
  const required = [
-  pkg.version, '37',
+  pkg.version, '37', '70.2 mA', 'docs/assets/shared-routing.svg',
   `https://github.com/aning0922/${pkg.name}/releases/download/v${pkg.version}/${pkg.name}-${pkg.version}-runtime.zip`,
   './jlc-eda design-board examples/design-board/panel.json',
   './jlc-eda design-board examples/design-board/filter.json'
@@ -59,6 +59,11 @@ if (JSON.stringify(calls(zhRef)) !== JSON.stringify(calls(enRef))) issues.push({
 const commands=s=>s.match(/`\.\/jlc-eda (?:setup|start) [^`]+`/g)??[];
 if(commands(en).length!==6||JSON.stringify(commands(en))!==JSON.stringify(commands(zh)))issues.push({kind:'client-commands-differ'});
 if(!enRef.includes('tools/list')||!calls(enRef).length)issues.push({kind:'mcp-examples-missing'});
-const svg=await readFile(path.join(root,'docs/assets/workflow.svg'),'utf8');if(/<script|<foreignObject|href="https?:/i.test(svg)||!svg.includes('<title')||!svg.includes('<desc'))issues.push({kind:'svg-accessibility-or-external-content'});
+for (const file of allow.source.filter(name=>name.endsWith('.svg'))) {
+ const svg=await read(file);
+ if(/<script|<foreignObject|href="https?:/i.test(svg)||!svg.includes('<title')||!svg.includes('<desc')) {
+  issues.push({path:file,kind:'svg-accessibility-or-external-content'});
+ }
+}
 console.log(JSON.stringify({status:issues.length?'failed':'passed',version:pkg.version,markdownFiles:allow.source.filter(x=>x.endsWith('.md')).length,bilingualCommandBlocks:blocks(zh).length,issues},null,2));
 if(issues.length)process.exitCode=1;

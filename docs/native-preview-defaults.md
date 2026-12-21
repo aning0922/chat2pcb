@@ -1,6 +1,6 @@
 # 原生封装预览配置的限定比较
 
-A9-R1，0.11.0-dev.a9-r1。本规则仅用于已核实真实换料目标所保留的工程内 FOOTPRINT；不修改模型或原始归档。
+本规则仅用于已核实真实换料目标所保留的工程内 FOOTPRINT；不修改模型或原始归档。
 
 ## 来源
 
@@ -8,7 +8,7 @@ A9-R1，0.11.0-dev.a9-r1。本规则仅用于已核实真实换料目标所保�
 - https://github.com/easyeda/easyeda-format-skill/blob/9e42727cc4cf13a8e442140e8e7794ae94d5f41b/primitives/FOOTPRINT/net.md
 - https://github.com/easyeda/easyeda-format-skill/blob/9e42727cc4cf13a8e442140e8e7794ae94d5f41b/primitives/FOOTPRINT/primitive.md
 
-本机 V4.1.71，官方安装包 `pro-pcb/4.1.61.12d72298/js/pcb.js` 与 `pro-ui/4.1.73.d7ac750f/js/ui.js`，完整摘要和精确字符偏移保存在 A9-R1 的 local-*.json。字段说明来自 pro-api/0.3.48.e3a64c76 的 format-types.schema-ZEA4IXWZ.json。新版 schema 将 display 标成必填，实际旧版颜色配置序列化会省略无值字段，因此不把新版 schema 当作本机默认体证据。
+本机 V4.1.71，官方安装包 `pro-pcb/4.1.61.12d72298/js/pcb.js` 与 `pro-ui/4.1.73.d7ac750f/js/ui.js`，字段说明来自 pro-api/0.3.48.e3a64c76 的 format-types.schema-ZEA4IXWZ.json。新版 schema 将 display 标成必填，实际旧版颜色配置序列化会省略无值字段，因此不把新版 schema 当作本机默认体证据。
 
 NET 是按网络名登记附加设置，连接关系来自图元及 PAD_NET/FOOTPRINT_NET。安装包 cd 构造器默认 class/equalLength/differential/color=null、showRatline=true；isPositiveNet getter 在无差分时返回 false。CEA 读取器在相关名字非空时才建立差分/等长关系，类型非 null 时才分配网络类。NET 序列化器从这些 getter 写出六字段。因此只接纳空名字、这六个精确默认字段的新增记录；不接纳任何非空网名、属性变化或字段扩展。NET 的默认配置等价不表示可以省略焊盘网络及全板连接证明。
 

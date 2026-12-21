@@ -27,9 +27,9 @@
     "chat2pcb"
   ],
   "website": null,
-  "releaseTag": "v0.12.0-alpha.2",
-  "releaseTitleZh": "Chat2PCB 0.12.0-alpha.2 · 嘉立创 EDA 专业版 AI 画板助手",
-  "releaseTitleEn": "Chat2PCB 0.12.0-alpha.2 · AI PCB Design for JLCEDA Pro",
+  "releaseTag": "v0.12.0-alpha.3",
+  "releaseTitleZh": "Chat2PCB 0.12.0-alpha.3 · 从需求到布线复核",
+  "releaseTitleEn": "Chat2PCB 0.12.0-alpha.3 · From a design brief to a verified layout",
   "prerelease": true,
   "publishStatus": "Alpha developer preview; release and Actions pages provide remote status",
   "repositoryUrl": "https://github.com/aning0922/chat2pcb",

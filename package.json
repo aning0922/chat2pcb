@@ -1,6 +1,6 @@
 {
   "name": "chat2pcb",
-  "version": "0.12.0-alpha.2",
+  "version": "0.12.0-alpha.3",
   "private": true,
   "type": "module",
   "description": "AI-powered PCB design for JLCEDA Pro. Turn natural language into editable schematics, PCB layouts and fabrication files. Works with Codex, Claude Code and DeepSeek Harness (dsh).",

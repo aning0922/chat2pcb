@@ -69,7 +69,7 @@ comparison.status    matched
 
 ## 工具目录
 
-以下是 **全部 37 个 MCP 工具**。工程读取使用当前服务返回的会话与工程身份。绑定工作副本的工具还会用到 `workDirectory` 和同一块板的图页、原理图及 PCB 身份。`circuit` 是根据实际器件、引脚和连接整理的结构化输入。需要 `requestId` 时，同一动作和它的复核沿用原 ID。完整必填字段与枚举可从运行中的 `tools/list` 取得。[JSON Schema](https://github.com/aning0922/chat2pcb/blob/v0.12.0-alpha.2/tests/fixtures/public-tools.json)
+以下是 **全部 37 个 MCP 工具**。工程读取使用当前服务返回的会话与工程身份。绑定工作副本的工具还会用到 `workDirectory` 和同一块板的图页、原理图及 PCB 身份。`circuit` 是根据实际器件、引脚和连接整理的结构化输入。需要 `requestId` 时，同一动作和它的复核沿用原 ID。完整必填字段与枚举可从运行中的 `tools/list` 取得。[JSON Schema](https://github.com/aning0922/chat2pcb/blob/v0.12.0-alpha.3/tests/fixtures/public-tools.json)
 
 ### 环境与工程检查 (9)
 

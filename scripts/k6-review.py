@@ -1,4 +1,4 @@
-"""Read-only adapter for the independently distributed K5.1 research kit."""
+"""Read-only adapter for the optional local review package."""
 
 from collections import Counter
 from contextlib import redirect_stdout
@@ -34,7 +34,9 @@ def load_kit(filename, temp):
     require(digest(blob) == KIT, "K5_KIT_CHANGED")
     with zipfile.ZipFile(io.BytesIO(blob)) as z:
         z.extractall(temp)
-    top = temp / "PCB-K45"
+    manifests = list(temp.glob("*/SHA256SUMS"))
+    require(len(manifests) == 1, "K5_MANIFEST")
+    top = manifests[0].parent
     for line in (top / "SHA256SUMS").read_text(encoding="utf-8").splitlines():
         sha, name = line.split("  ", 1)
         require(digest((top / name).read_bytes()) == sha, "K5_MANIFEST")
@@ -44,9 +46,9 @@ def load_kit(filename, temp):
     from rules import RULES
     bank = read(OUT / "references.json")
     rules = read(OUT / "rules.json")
-    require(engine.VERSION == "k5.1" and len(rules) == len(RULES) == 50
+    require(engine.VERSION == "k5.1" and len(rules) == len(RULES) > 0
             and {r["id"] for r in rules} == set(RULES), "K5_RULES")
-    require(len(bank) == len({p["id"] for p in bank}) == 225, "K5_BANK")
+    require(len(bank) == len({p["id"] for p in bank}) == read(OUT / "selection.json")["kept"], "K5_BANK")
     return bank, rules
 
 
@@ -274,7 +276,7 @@ def process(request, temp):
         expected = read(OUT / "trials.json")
         ids = {e["id"] for e in expected}
         results = [compare(*t) for t in PAIRS if t[0] in ids]
-        require(len(ids) == 10 and results == expected, "K5_REPLAY_DRIFT")
+        require(len(ids) == len(expected) > 0 and results == expected, "K5_REPLAY_DRIFT")
         return dict(reply, records=results, regression=replay_development(catalog, rules))
     specs = request["boards"]
     require(request["mode"] == "review" and 1 <= len(specs) <= 2, "K5_INPUT")

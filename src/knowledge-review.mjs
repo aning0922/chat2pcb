@@ -2,12 +2,14 @@
 import path from 'node:path';
 import {execFile} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
-import {realpath,mkdir,writeFile,stat,lstat} from 'node:fs/promises';
+import {realpath,mkdir,readFile,writeFile,lstat} from 'node:fs/promises';
 import {need,read,optional,checkFiles,store,same,shaFile} from './confirmation-record.mjs';
 import {readComparison,readBaseline} from './return-cycle.mjs';
 import {reviewAccepted} from './board-review.mjs';
 import {busProfile} from './bus-paths.mjs';
 import {knowledgeReport} from './knowledge-report.mjs';
+import {unzipSync} from 'fflate';
+import {digest} from './facts.mjs';
 import {VERSION} from './version.mjs';
 
 const kitHash='d1bb44706160f7e2d3b8229c394cf1b9bba6ab7f5628644be8e66bc8b59df29a';
@@ -75,14 +77,43 @@ async function unchanged([dir,{source,before,plan}]){
     'K6_UNVERIFIED');
 }
 
-export function validateReply(result,mode,specs){
+// Read only the expected data from the exact pinned bytes. Never trust a
+// worker's own counts to decide whether it returned a complete report.
+async function reviewContract(kit,mode){
+  const info=await lstat(kit).catch(()=>null);
+  need(info?.isFile()&&info.size<40*1024**2,'K5_KIT_REQUIRED');
+  const bytes=await readFile(kit);
+  need(digest(bytes)===kitHash,'K5_KIT_CHANGED');
+  const names=['references','rules'];
+  if(mode==='replay')names.push('development','trials');
+  const files=unzipSync(bytes,{filter:entry=>names.some(name=>entry.name.endsWith('/data/k45/'+name+'.json'))});
+  const data=name=>{
+    const matches=Object.keys(files).filter(k=>k.endsWith('/'+name+'.json'));
+    need(matches.length===1,'K6_UNVERIFIED');
+    return JSON.parse(Buffer.from(files[matches[0]]).toString('utf8'));
+  };
+  const rules=data('rules').map(({evidence,...rule})=>rule);
+  const loops=data('references').length;
+  const contract={rules,loops};
+  if(mode==='replay'){
+    const measurements=rules.reduce((sum,rule)=>sum+Object.values(rule.stats).reduce((a,b)=>a+b,0),0);
+    contract.records=data('trials');
+    // The pinned adapter selects three independent neighbors for each loop.
+    contract.regression={boards:data('development').length,rules:rules.length,loops,neighbors:3*loops,measurements};
+  }
+  return contract;
+}
+
+export function validateReply(result,mode,specs,expected){
   need(result?.engine==='k5.1'&&result.kit===kitHash&&result.approved===false&&
-    result.automaticAdoption===false&&result.manufacturingReady===false&&result.bank?.size===225&&
-    result.rules?.length===50&&new Set(result.rules.map(r=>r.id)).size===50,'K6_UNVERIFIED');
+    result.automaticAdoption===false&&result.manufacturingReady===false&&result.bank?.size===expected.loops&&
+    Array.isArray(result.rules)&&same(result.rules,expected.rules)&&
+    new Set(result.rules.map(r=>r.id)).size===expected.rules.length,'K6_UNVERIFIED');
   const valid=x=>x?.approved===false&&['reject','keep','prefer','abstain','review'].includes(x.decision);
   if(mode==='replay'){
-    need(result.regression?.boards===165&&result.regression.rules===50&&result.regression.loops===225&&
-      result.regression.neighbors===675&&result.regression.measurements===78075&&result.records?.length===10&&new Set(result.records.map(x=>x.id)).size===10&&
+    need(result.regression&&same(result.regression,expected.regression)&&
+      Array.isArray(result.records)&&same(result.records,expected.records)&&
+      new Set(result.records.map(x=>x.id)).size===expected.records.length&&
       result.records.every(r=>valid(r.comparison)),'K6_UNVERIFIED');
     return;
   }
@@ -96,15 +127,13 @@ export function validateReply(result,mode,specs){
 
 export async function measureKnowledge(q,log){
   const {knowledgeKit:kit,action:mode}=q;
-  const info=await stat(kit).catch(()=>null);
-  need(info?.isFile()&&info.size<40*1024**2,'K5_KIT_REQUIRED');
-  need(await shaFile(kit)===kitHash,'K5_KIT_CHANGED');
+  const expected=await reviewContract(kit,mode);
   const data=mode==='review'?await inputs(await realpath(q.designDirectory),log):{rows:[],specs:[],native:null};
   const {rows,specs,native}=data;
   const roots=rows.flatMap(([dir,v])=>[dir,path.dirname(path.dirname(v.source.path))]);
   if(q.outputDirectory)await reportDirectory(q.outputDirectory,roots);
   const result=await independent({kit,mode,boards:specs});
-  validateReply(result,mode,specs);
+  validateReply(result,mode,specs,expected);
   for(const row of rows)await unchanged(row);
   if(rows.length){
     const [dir,v]=rows.at(-1);

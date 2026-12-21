@@ -12,9 +12,12 @@ const replay={action:'replay',knowledgeKit:base.knowledgeKit,outputDirectory:bas
 const kit='d1bb44706160f7e2d3b8229c394cf1b9bba6ab7f5628644be8e66bc8b59df29a';
 const no={approved:false,manufacturingReady:false,automaticAdoption:false};
 const comparison={decision:'review',why:['tradeoff'],approved:false};
-const result={kit,engine:'k5.1',...no,bank:{size:225,projects:26,kind:{signal:172,bypass:53},zeroDrc:51},
-  rules:Array.from({length:50},(_,id)=>({id:'r'+id})),regression:{boards:165,rules:50,loops:225,neighbors:675,measurements:78075},
-  records:Array.from({length:10},(_,i)=>({id:'p'+i,comparison}))};
+// Tiny synthetic inventory. The real archive never enters the public suite.
+const result={kit,engine:'k5.1',...no,bank:{size:4},
+  rules:[{id:'r0'},{id:'r1'},{id:'r2'}],regression:{boards:2,rules:3,loops:4,neighbors:12,measurements:9},
+  records:[{id:'p0',comparison},{id:'p1',comparison}]};
+const expected=structuredClone({rules:result.rules,loops:result.bank.size,
+  records:result.records,regression:result.regression});
 
 test('independent audit is explicit and cannot carry decisions, thresholds or a write instruction',()=>{
  for(const q of [base,replay]){
@@ -53,14 +56,15 @@ test('refuse existing paths and aliases into any of the closed originals',async 
 });
 
 test('reject approval, wrong archive, partial replay, duplicate cases and detached board witnesses',()=>{
- validateReply(result,'replay');
+ validateReply(result,'replay',[],expected);
  for(const change of [{kit:'untrusted'},{approved:true},{automaticAdoption:true},{manufacturingReady:true},
-   {rules:result.rules.slice(1)},{bank:{size:224}},{regression:{...result.regression,neighbors:674}},
-   {records:Array(10).fill(result.records[0])}])
-   assert.throws(()=>validateReply({...result,...change},'replay'),{code:'K6_UNVERIFIED'});
+   {rules:result.rules.slice(1)},{bank:{size:3}},{regression:{...result.regression,neighbors:11}},
+   {rules:[{id:'other'},...result.rules.slice(1)]}, {records:[result.records[0],result.records[0]]},
+   {records:[result.records[0],{id:'other',comparison}]}])
+   assert.throws(()=>validateReply({...result,...change},'replay',[],expected),{code:'K6_UNVERIFIED'});
  const binding={board:'a',films:{reopened:'b'}};
  const board={approved:false,binding,source:'a',cam:'b',witness:{digest:'a',cam:'b'},findings:[],loops:[]};
- const check=changes=>validateReply({...result,comparison,boards:[{...board,...changes}]},'review',[{binding}]);
+ const check=changes=>validateReply({...result,comparison,boards:[{...board,...changes}]},'review',[{binding}],expected);
  check({});
  for(const c of [{source:'c'},{approved:true},{cam:'original'},{witness:{digest:'b',cam:'b'}},{findings:[{rule:'other'}]}])
    assert.throws(()=>check(c),{code:'K6_UNVERIFIED'});
@@ -69,7 +73,7 @@ test('reject approval, wrong archive, partial replay, duplicate cases and detach
 test('coverage separates absent objects, a null observation, zero and a triggered condition',()=>{
  const rows=coverage(result.rules,{findings:[{rule:'r0',status:'observed',value:0},{rule:'r1',status:'unknown',value:null},
    {rule:'r0',status:'review',value:7}]});
- assert.equal(rows.length,50);assert.equal(rows[0].example.value,7);
+ assert.equal(rows.length,result.rules.length);assert.equal(rows[0].example.value,7);
  assert.equal(rows[0].observed,1);assert.equal(rows[1].unknown,1);
  assert.equal(rows[2].total,0);assert.equal(rows[2].observed,0);
 });

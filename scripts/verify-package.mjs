@@ -27,7 +27,7 @@ if(runtime){
   const bytes=await readFile(file);assert.equal(bytes.length,row.bytes);
   assert.equal(createHash('sha256').update(bytes).digest('hex'),row.sha256,row.path);packageFilesVerified++;
  }
- for(const name of ['README.md','README.en.md','README.zh-CN.md','docs/mcp.en.md','docs/mcp.zh-CN.md','docs/assets/workflow.svg','LICENSE','SECURITY.md'])await access(path.join(plugin,name));
+ for(const name of ['README.md','README.en.md','README.zh-CN.md','docs/mcp.en.md','docs/mcp.zh-CN.md','docs/assets/workflow.svg','docs/assets/shared-routing.svg','LICENSE','SECURITY.md'])await access(path.join(plugin,name));
 }
 const temp=await mkdtemp(path.join(os.tmpdir(),'jlc-protocol-'));
 let client,transport;
@@ -38,7 +38,17 @@ try{
  const standalone = path.join(root,'jlc-eda');
  await access(path.join(root,'QUICKSTART.md'));
  assert.equal(execFileSync(standalone,['--version'],{cwd:temp,env:{PATH:'/usr/bin:/bin',JLC_EDA_NODE_PATH:process.execPath},encoding:'utf8'}).trim(),pkg.version);
- const plan=JSON.parse(execFileSync(standalone,['design-board','examples/design-board/filter.json'],{cwd:root,encoding:'utf8',env}));
+ const offlinePlan=name=>JSON.parse(execFileSync(standalone,['design-board',`examples/design-board/${name}.json`],{cwd:root,encoding:'utf8',env}));
+ const panel=offlinePlan('panel');
+ assert.equal(panel.version,pkg.version);
+ assert.equal(panel.status,'planned');
+ assert.equal(panel.nativeMutationRequested,false);
+ assert.equal(panel.manufacturingReady,false);
+ assert.equal(panel.plan.mcu,'ATtiny404');
+ assert.equal(panel.plan.metrics.totalMA,70.2);
+ assert.equal(panel.plan.metrics.spiHz,625000);
+ assert.deepEqual(panel.plan.nodes.SCK,['U1.13','J4.2']);
+ const plan=offlinePlan('filter');
  assert.equal(plan.version,pkg.version);
  assert.equal(plan.status,'planned');
  assert.equal(plan.nativeMutationRequested,false);

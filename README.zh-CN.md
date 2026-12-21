@@ -1,28 +1,84 @@
 # Chat2PCB · AI 画板助手
 
-**从一句需求到可编辑的 PCB 工程。** 和 AI 助手说清用途和尺寸，在嘉立创 EDA 专业版里继续修改设计。
+告诉 **Codex、Claude Code 或 DeepSeek Harness** 要接哪些器件、板子有多大、接口放哪边。Chat2PCB 会在嘉立创 EDA 专业版中生成可编辑的原理图和双层 PCB，布线后重开工程，核对打样文件。目前支持部分低压小板。
 
-[English](README.md) · [下载运行包](https://github.com/aning0922/chat2pcb/releases/download/v0.12.0-alpha.2/chat2pcb-0.12.0-alpha.2-runtime.zip) · [中文操作手册](QUICKSTART.md) · [MCP 工具](docs/mcp.zh-CN.md) · [参与贡献](CONTRIBUTING.md)
+**[下载预览版](https://github.com/aning0922/chat2pcb/releases/download/v0.12.0-alpha.3/chat2pcb-0.12.0-alpha.3-runtime.zip)** · [快速开始](#快速开始) · [接入助手](#接入助手) · [走线实例](#同一块板少用两个过孔) · [English](README.md)
 
-| ATtiny404 · 双总线面板 | CH32V003 · 采集板 | ATtiny1604 · 共用 I²C |
+| ATtiny404<br>双总线面板 | CH32V003<br>采集板 | ATtiny1604<br>共用 I²C |
 | :---: | :---: | :---: |
 | ![ATtiny404 · 双总线面板 装配渲染](docs/assets/boards/panel-assembly.jpg) | ![CH32V003 · 采集板 装配渲染](docs/assets/boards/riscv-assembly.jpg) | ![ATtiny1604 · 共用 I²C 装配渲染](docs/assets/boards/shared-assembly.jpg) |
-| 60 × 46 mm · 18 个器件 | 56 × 42 mm · 16 个器件 | 54 × 40 mm · 16 个器件 |
-| [输入](examples/design-board/panel.json)<br>[原理图](docs/assets/boards/panel-schematic.png) · [PCB](docs/assets/boards/panel-pcb.png) | [输入](examples/design-board/riscv.json)<br>[原理图](docs/assets/boards/riscv-schematic.png) · [PCB](docs/assets/boards/riscv-pcb.png) | [输入](examples/design-board/shared.json)<br>[原理图](docs/assets/boards/shared-schematic.png) · [PCB](docs/assets/boards/shared-pcb.png) |
+| 60×46 mm<br>18 个器件 | 56×42 mm<br>16 个器件 | 54×40 mm<br>16 个器件 |
+| [需求文件](examples/design-board/panel.json)<br>[原理图](docs/assets/boards/panel-schematic.png)／[PCB](docs/assets/boards/panel-pcb.png) | [需求文件](examples/design-board/riscv.json)<br>[原理图](docs/assets/boards/riscv-schematic.png)／[PCB](docs/assets/boards/riscv-pcb.png) | [需求文件](examples/design-board/shared.json)<br>[原理图](docs/assets/boards/shared-schematic.png)／[PCB](docs/assets/boards/shared-pcb.png) |
 
-这三块双层板均由表中对应的 JSON 需求生成。装配图依据实际 Gerber、钻孔和贴片坐标渲染，器件外形经过简化，板色为示意。[查看核验记录](docs/validation.md#board-gallery)
+*点击需求文件可查看试算输入，点击图纸可放大查看原生导出图。装配图根据实际贴片坐标与制造文件渲染，器件外形简化，板色仅作示意。*
 
-## 从一句需求到布线完成
+## 快速开始
 
-> 我有 60 × 46 mm 的空间，做一块 3.3 V 控制板。上边接 I²C 传感器和下载器，下边接 SPI 屏和状态灯。左边进电，右边留串口和按键。
+在 macOS 上试算左边的 **ATtiny404 面板**。安装 **Node.js 20 或更新版本**，完整解压[运行包](https://github.com/aning0922/chat2pcb/releases/tag/v0.12.0-alpha.3)，在解压目录打开终端。以下命令可以离线运行，无需编辑器、账号或 AI 助手。
 
-Chat2PCB 选出 **ATtiny404**，完成了 17 个网络的布线。对照两张图看屏幕时钟线，从 **U1 的 13 脚**到 **J4 的 2 脚**，实际走线 **15.62 mm**，经过 1 个过孔。两条 I²C 信号线到 J3 都没有换层。
+```sh
+./jlc-eda design-board examples/design-board/panel.json
+```
+
+看到 `"status": "planned"` 表示试算完成。工具选出了 **ATtiny404**，电流预算为 **70.2 mA**。在 `plan.nodes` 中找到 `SCK`，可以看到屏幕时钟线连接 `U1.13` 和 `J4.2`。这一步还没有写入工程。
+
+<details>
+<summary>从源码构建，或先试一个简单电路</summary>
+
+如果下载的是源码包或通过 Git 克隆了仓库，请先在仓库根目录安装锁定的依赖并构建。运行包用户可以跳过。
+
+```sh
+npm ci --ignore-scripts
+npm run build
+```
+
+如果想从无源电路开始，可以试算[目标截止频率为 1.6 kHz 的低通滤波板](examples/design-board/filter.json)。
+
+```sh
+./jlc-eda design-board examples/design-board/filter.json
+```
+
+按示例给出的信号源与负载条件，工具选出 10 kΩ 和 10 nF。复制一份需求，修改 `brief.circuit.targetHz`，再看 `plan.metrics.poleHz` 里的预计频率范围怎样变化。
+
+</details>
+
+## 接入助手
+
+选择一个已安装的客户端。去掉 `--apply` 可先预览配置。启动器把各自的配置保存在 `~/.jlc-eda/clients`，只在新会话中加载选中的一份。
+
+| 客户端 | 生成或更新配置 | 启动会话 |
+| --- | --- | --- |
+| Codex CLI | `./jlc-eda setup codex --apply` | `./jlc-eda start codex` |
+| Claude Code | `./jlc-eda setup claude --apply` | `./jlc-eda start claude` |
+| DeepSeek Harness | `./jlc-eda setup dsh --apply` | `./jlc-eda start dsh` |
+
+**想从零画板**，请使用可以运行终端命令的助手。在 Chat2PCB 目录启动会话后，可以这样说。
+
+> 参考 `examples/design-board/panel.json`，做一块 3.3 V 控制板，最大 60 × 46 mm。上边接 I²C 传感器和下载器，下边接 SPI 屏和状态灯。左边进电，右边留串口和按键。缺什么电气条件先问我，先离线试算，给我看引脚表和电流预算。
+
+**想检查已有工程**，在 macOS 上打开嘉立创 EDA 专业版，把工程路径和下面的只读请求交给助手。
+
+> 先调用 `jlc_eda_doctor`。用检查副本打开我的工程，逐脚核对原理图网络与 PCB 焊盘，列出不一致的地方。完成后关闭副本，保留原件。
+
+其他 MCP 客户端可通过 stdio 启动 `jlc-eda` 的绝对路径，参数为 `mcp`。操作工程前，自检应显示版本 `0.12.0-alpha.3`、37 个工具和 `editorConnected: true`。[工具调用与异常恢复](docs/mcp.zh-CN.md) · [功能与限制](docs/development-status.md)
+
+## 生成面板工程
+
+**完整布线目前需要 Apple 芯片 Mac**、嘉立创 EDA 专业版及官方 CLI、器件库访问权限、已关闭的空白 `.eprj2` 模板、指定版本的求解器和 Python 制造复核依赖。配置步骤见[从需求到可复验工程](QUICKSTART.md#从需求到可复验工程)。示例限低压信号板。
+
+| 操作 | 查看结果 |
+| --- | --- |
+| `plan` | 离线核对器件选型、引脚分配和电流预算。 |
+| `source` | 在新工程中查看原理图和未布线的 PCB，打开 `source.html` 核对料号和封装。 |
+| `run` | 打开 `result.html` 查看选中的布局、可编辑工程、Gerber、NC 钻孔、BOM 和贴片坐标。 |
+
+下面是面板布线完成后的图纸。屏幕时钟线从 **U1 的 13 脚到 J4 的 2 脚**，实际走线 **15.62 mm**，经过 1 个过孔。两条 I²C 信号线到 J3 都没有换层。
 
 | ATtiny404 原理图 | PCB 布线图 |
 | :---: | :---: |
 | ![ATtiny404 原理图原生导出](docs/assets/boards/panel-schematic.png) | ![ATtiny404 双层布线与铺地](docs/assets/boards/panel-pcb.png) |
 
-点击图片可看嘉立创 EDA 专业版导出的原图。保存关闭并重开工程后，**58 个引脚**的网络与 PCB 焊盘逐一匹配，**待连和严格 DRC 错误均为 0**。
+点击图片可看嘉立创 EDA 专业版导出的原图。保存并重新打开工程后，**58 个引脚**的网络与 PCB 焊盘逐一匹配，**待连和严格 DRC 错误均为 0**。
 
 <details>
 <summary>CH32V003F4P6 · SPI 显示、I²C 传感器与 SWIO 下载口</summary>
@@ -46,81 +102,30 @@ U2 把 5 V 输入稳压到 3.3 V。J3 的传感器与 J4 的屏幕共用 SDA、S
 
 </details>
 
-**预览版 · 0.12.0-alpha.2** · [MIT](LICENSE) · 本地 CLI 与 MCP · Codex CLI、Claude Code、dsh
+## 同一块板，少用两个过孔
 
-## 离线试算上面的面板
+ATtiny1604 板上的传感器和屏幕共用一条 I²C 总线。保持所有器件位置不变，调整走线后，SDA 从 U1 到 J3 全程走顶层。图中虚线是两个接口之间的底层走线。
 
-安装 **Node.js 20 或更新版本**，把[运行包](https://github.com/aning0922/chat2pcb/releases/tag/v0.12.0-alpha.2)完整解压到新目录，在该目录打开终端。第一次试算无需助手、编辑器或账号。
+![相同比例下的两版 I²C 走线。SDA 少了两个过孔，SCL 的参考地覆盖率从 65.7% 提高到 88.4%。](docs/assets/shared-routing.svg)
 
-```sh
-./jlc-eda design-board examples/design-board/panel.json
-```
+整板走线增加了 **2.08 mm**，时钟线在另一层的接地铜覆盖率从 **65.7% 提高到 88.4%**。实际信号质量还需上板测试。[查看测量方法](docs/validation.md#routing-example)
 
-返回 `status: "planned"` 后，可以看到 ATtiny404 选型和 `plan.nodes` 接线表。这一步只做试算。上面的原理图与布线图来自完整的编辑器运行。
+## 打样前检查
 
-<details>
-<summary>试算更简单的 RC 低通滤波板</summary>
+打开 `delivery/trial.eprj2` 可以继续编辑。在 `verification.json` 里核对网表、铜连接、设计规则和制造层。`verified` 只对当次保存的工程有效，改版后需要重新验证。
 
-```sh
-./jlc-eda design-board examples/design-board/filter.json
-```
+- **支持范围** · 部分双层主控板、传感器和屏幕接口板、[低通滤波](examples/design-board/filter.json)、[分压](examples/design-board/divider.json)及[外接热敏电阻](examples/design-board/ntc.json)电路。
+- **暂不支持** · 通用多层板自动生成、市电电路和电机功率级。
+- **实物待核** · 插拔空间、极性、装配方向、固件和电气表现。工具不会代下单。
 
-看到 `status: "planned"` 即可。[示例](examples/design-board/filter.json)设定信号源内阻不超过 50 Ω，负载至少 1 MΩ，选出 **10 kΩ 和 10 nF**，预计截止频率为 **1.425–1.804 kHz**。JSON 里可以看料号、引脚连接和备选方案。此时还没有写入工程。
+## 升级
 
-</details>
+先在旧版完成未决任务，再把新版解压到新目录，重新生成配置并重启助手。可用 `./jlc-eda status` 检查过期配置。从 CopperBrief 或 codex-jlc-eda 升级时，原有的 `./jlc-eda` 命令、插件 ID 和 MCP 工具名保持不变。[版本记录](CHANGELOG.md)
 
-<details>
-<summary>从源码构建</summary>
+## 参与贡献
 
-GitHub 自动生成的源码包需要构建。在源码根目录运行以下命令，再执行上面的试算。
+如果某个约束让试算结果偏离预期，欢迎用最小虚构需求、预期行为和版本号[提交问题](https://github.com/aning0922/chat2pcb/issues/new/choose)。[本地测试与贡献指南](CONTRIBUTING.md) · [路线图](docs/roadmap.md)
 
-```sh
-npm ci --ignore-scripts
-npm run build
-```
+工具结果可能传给 AI 服务商，查料可能访问嘉立创服务。请勿在公开反馈中附私人电路和完整日志。[私密报告安全问题](SECURITY.md)。
 
-</details>
-
-## 接入助手
-
-需要操作工程时，在 macOS 上打开嘉立创 EDA 专业版，确认官方 CLI 可用。选一个已安装的助手。去掉 `--apply` 可先预览配置。
-
-| 助手 | 生成或更新配置 | 启动会话 |
-| --- | --- | --- |
-| Codex CLI | `./jlc-eda setup codex --apply` | `./jlc-eda start codex` |
-| Claude Code | `./jlc-eda setup claude --apply` | `./jlc-eda start claude` |
-| DeepSeek Harness | `./jlc-eda setup dsh --apply` | `./jlc-eda start dsh` |
-
-让助手调用 `jlc_eda_doctor`，确认版本为 `0.12.0-alpha.2`，工具数为 **37**，且 `editorConnected: true`。其他 stdio 客户端可以用 `jlc-eda` 的绝对路径启动，参数为 `mcp`。[调用示例与工具目录](docs/mcp.zh-CN.md)
-
-**新建小板使用 CLI。** 告诉能执行终端命令的助手运行目录，再试着这样说。仅接入 MCP 时，可自行试算并把结果交给助手。
-
-> 参考 Chat2PCB 的 panel.json，做一块接 I²C 传感器、SPI 屏和按键的小板，电源口靠左。先问清缺少的电气条件，用 design-board 的 plan 模式试算。把引脚表和电流预算发给我看，先别写工程。
-
-## 从试算到打样资料
-
-| 从哪里开始 | 先看什么 |
-| --- | --- |
-| [低通](examples/design-board/filter.json) · [分压](examples/design-board/divider.json) · [热敏电阻](examples/design-board/ntc.json) | 输入范围、负载、容差和测试点 |
-| [ATtiny 外设板](examples/design-board/panel.json) · [CH32V003](examples/design-board/riscv.json) | 引脚冲突、下载口、总线速率和电流预算 |
-| [已有 RC 板改版教程](examples/rc-filter/README.md) | 在副本中更换电容，复核原走线是否保留 |
-
-完整设计需要 **Apple 芯片 Mac**、已关闭的空白 `.eprj2` 模板、器件库访问、指定版本的外部求解器和 Python 制造复核依赖。解压后在本地打开[新建向导](examples/design-board/start.html)，按[操作手册](QUICKSTART.md)选择 `source` 或 `run`。完成后从 `result.html` 查看布局取舍、可编辑工程、Gerber、NC 钻孔、BOM 和贴片坐标。
-
-### 实测范围
-
-dev.52 从空白模板生成过一块双层计时板。重开后核对了 **14 个器件、17 个网络、21 个过孔，待连和严格 DRC 错误均为 0**。另有 **21 块已有工程**通过重开软件复验。[验收记录](docs/validation.md)
-
-通用四层、六层自动设计仍在规划中。市电和电机功率级超出范围。装配、外壳配合、固件和电气表现还需实物验证，工具不会代下单。[路线图](docs/roadmap.md)
-
-## 从旧版升级
-
-Chat2PCB 曾用名为 **CopperBrief** 和 **codex-jlc-eda**。启动命令仍是 `./jlc-eda`，插件名仍为 `jlc-eda`，MCP 工具保留 `jlc_eda_` 前缀。先在旧版完成未决任务。新版单独解压，在新目录重新执行所选助手的 setup 并重启，只启用一份服务。可用 `./jlc-eda status` 检查配置是否过期。[更新说明](docs/releases/0.12.0-alpha.2.md)
-
-## 一起改进
-
-如果试算遗漏了某个约束，欢迎附上最小虚构需求、预期结果与版本[提交问题](https://github.com/aning0922/chat2pcb/issues)。测试方法和提交要求见[贡献指南](CONTRIBUTING.md)。
-
-工具结果可能传给 AI 服务商，查料可能访问嘉立创服务。请勿在公开反馈中附私人电路和日志。[私密安全报告](SECURITY.md) · [第三方声明](THIRD_PARTY_NOTICES.txt) · [变更记录](CHANGELOG.md)
-
-本项目由社区独立维护，与嘉立创及各助手厂商无隶属关系。
+[MIT 许可](LICENSE) · [第三方声明](THIRD_PARTY_NOTICES.txt) · [图片与模型来源](docs/sources-and-licenses.md) · 本项目由社区独立维护。

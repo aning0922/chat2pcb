@@ -1,10 +1,22 @@
 # Chat2PCB · AI 画板助手 · 第一次使用
 
-运行包在解压根目录执行命令，中文说明也可从 `plugins/jlc-eda/README.zh-CN.md` 进入。后文的知识库复核是可选独立流程，未附带研究包，无须该包即可运行下方的普通试算与完整设计。
+## 先用一个例子试算
 
-在 macOS 安装 Node.js 20 或更新版本、嘉立创 EDA 专业版以及你常用的一个助手。保留整个运行目录。右键解压后的文件夹，选择在此处打开终端。源码包需要先执行 `npm ci` 和 `npm run build`。
+安装 Node.js 20 或更新版本。下载运行包后完整解压，在包含 `jlc-eda` 的目录中打开终端。源码用户请先运行 `npm ci --ignore-scripts` 和 `npm run build`。
 
-## 1　先看环境
+```sh
+./jlc-eda design-board examples/design-board/panel.json
+```
+
+返回 `planned` 表示离线方案已生成。查看 `plan.mcu`、`plan.metrics` 和 `plan.nodes` 中的主控型号、电流预算和接线表。试算无需启动编辑器。若要修改需求，可先复制 JSON，或在本地浏览器打开[新建向导](examples/design-board/start.html)。
+
+- [从空白工程生成双层板](#从需求到可复验工程)
+- [检查现有小板](#4-检查现有小板) · [处理未决操作](#6-处理中断)
+- [试排与布线](#auto-board) · [复核已保存的板子](#accept-board) · [供电与回流](#power-review)
+
+## 1 先看环境
+
+操作原生工程时，在 macOS 上启动嘉立创 EDA 专业版并确认官方 CLI 可用。
 
 ```sh
 ./jlc-eda doctor
@@ -15,7 +27,7 @@
 
 macOS 上默认使用桌面用户的临时目录连接编辑器，助手仍有各自的工作临时目录。只有手动更换过编辑器临时目录时，才需要把 `JLCEDA_EDITOR_TMPDIR` 设为同一个绝对路径，再重新生成配置。
 
-## 2　选一个助手
+## 2 选一个助手
 
 | 助手 | 生成或更新专用配置 | 启动新会话 |
 |---|---|---|
@@ -77,7 +89,7 @@ macOS 上默认使用桌面用户的临时目录连接编辑器，助手仍有�
 
 **分批布线**　自由组合先对整板全部连线试布并检查。需要超过 32 条连接时，按完整网络分批，每批不超过 32 条，前一批写入后回读。共享分支优先，延后网络须证明分批产生的几何与全网预检一致。不能证明时会停在副本并报告原因。输出目录中保留各批回执。检查所有支路、真实制造图和 NC 后才通过软件复验。单个候选未试通只表示在搜索预算内没有求得结果。
 
-**按实铜重布**　适用于由 design-board 完成并保留全部记录的 busBoard 主控板，要求同步工程未预先布线。向导中选“完整设计并按实铜调位复验”可从空白工程完成两个阶段。先核对基础设计，再用它的原始无铜工程派生一个独立候选。比较页位于 `feedback/comparison.html`，以响应中的 `board` 确认选中工程。已有 dev.47 或同版完整设计可另存以下需求，仅执行第二阶段。
+**按实铜重布**　适用于由 design-board 完成并保留全部记录的 busBoard 主控板，要求同步工程未预先布线。向导中选“完整设计并按实铜调位复验”可从空白工程完成两个阶段。先核对基础设计，再用它的原始无铜工程派生一个独立候选。比较页位于 `feedback/comparison.html`，以响应中的 `board` 确认选中工程。已有兼容的完整设计时，可另存以下需求，仅执行第二阶段。
 
 ```json
 {
@@ -120,32 +132,26 @@ macOS 上默认使用桌面用户的临时目录连接编辑器，助手仍有�
 
 `motion` 为显式约束，也可用于 `refine`。接口位置、角度和板面固定，`locks` 可追加位号。活动范围按原位沿 X 和 Y 分别限制，正向为右和上，旋转为相对原角度的逆时针度数。禁放区 `keepouts` 按 id、x、y、width、height 给出器件禁止占用的矩形，原点为左上角，不代替走线禁区。功能组随锚点刚性移动。未提供 `motion` 的原生调位命令保持原有逻辑。几何检查合格后还须试布和重开验收。
 
-### 独立评价和历史对照（可选）
+### 可选的独立复核
 
-新建、试布、回退和选案都可以照常使用。需要第二份意见时，可用[独立复核向导](examples/design-board/review.html)，也可以另存下面任一请求为 `audit.json`，运行 `./jlc-eda design-board audit.json`。将示例路径替换为绝对路径。报告目录须在所有输入工程外，父目录已存在，末级目录尚未建立。
-
-```json
-{"action":"review","knowledgeKit":"/local/PCB-K45-local.zip","designDirectory":"/local/finished/design","outputDirectory":"/local/reports/audit-01"}
-```
-
-`review` 只读本工具保存完整回执的双层 `busBoard`。初版会做单板评价，缺少候选时不作优劣判断。指定调位版时自动找到原版。保留原始目录和文件名，程序会复核网表、物料、板框、位姿、实铜、严格 DRC、重开制造包和钻孔。历史未采用版只供比较，不能转为设计起点。dev.48 存档可能因后续新增下载口检查而出现分歧，报告并列当时选择与当前复算。
+常规试算、建板、布线与制造复核都可以使用下方的标准流程。若已单独取得匹配的本地复核包，可在[复核向导](examples/design-board/review.html)中选择已完成的双层外设板。工具会检查包的 SHA-256、文件清单与工程记录。请保留完整项目目录，报告目录必须位于输入目录之外。
 
 ```json
-{"action":"replay","knowledgeKit":"/local/PCB-K45-local.zip","outputDirectory":"/local/reports/replay-01"}
+{"action":"review","knowledgeKit":"/local/review.zip","designDirectory":"/local/finished/design","outputDirectory":"/local/reports/audit-01"}
 ```
 
-`replay` 复算冻结的 10 组试布比较与研发组指标，检查 225 个回路的跨项目检索。它只读取本地档案，不重新打开编辑器。外部 K5.1 本地包单独交付，工具核对固定的 SHA-256 和内部清单，不接收自定义脚本或自动下载。需要本机 uv 的 Python 3.12 离线环境，缓存中须有 gerbonara 1.6.3、shapely 2.2.0、numpy 2.5.5 和 scipy 1.18.1。
+将示例路径替换为绝对路径，保存为 `audit.json` 后执行 `./jlc-eda design-board audit.json`。此可选流程另需本机 uv 的 Python 3.12 离线环境，缓存中须有 gerbonara 1.6.3、shapely 2.2.0、numpy 2.5.5 和 scipy 1.18.1。工具不会下载复核包。未安装时可直接[查看工程实测](#查看工程实测)。
 
 打开新目录下的 `review.html`。完整指纹、各项量测、去回路径、参照和建议见 `review.json`。缺证、未知和没有测量对象的项目不算通过。参考地投影仅描述几何覆盖，地铜上的可行路径不能证明实际电流分布。接口移动、同孔往返和得失并存的情况分别列明。建议仅供人复查，不会回写原板、触发下一次试布、更改选案或批准生产。
 
-### 局部重布与复验
+### 局部重布与复验（需独立复核包）
 
 [复核向导](examples/design-board/review.html)也能生成以下请求。每次保存一个请求为 `audit.json`，运行 `./jlc-eda design-board audit.json`。需要设置上文的 `JLCEDA_PLACEMENT_ENGINE`。已有设计和报告请保留原路径。
 
 **第一步　离线试算**
 
 ```json
-{"action":"advise","knowledgeKit":"/local/PCB-K45-local.zip","designDirectory":"/local/finished/design","outputDirectory":"/local/reports/trials"}
+{"action":"advise","knowledgeKit":"/local/review.zip","designDirectory":"/local/finished/design","outputDirectory":"/local/reports/trials"}
 ```
 
 只读取完整回执的双层主控外设板，自动定位有证据的同面两端信号多次换层。可传入可选字段 `net` 选择待核的网络。只选一个目标，固定全部位置、角度、板面、接口、线宽和规则。先尝试单条同层出线。空间不足时一次最多配合一条普通 VDD 或 VIN 供电支路，不动受保护的去耦、入口、地和其他信号。其余建议单列，不自动移动元件。
@@ -155,7 +161,7 @@ macOS 上默认使用桌面用户的临时目录连接编辑器，助手仍有�
 **可选的供电与回地试验**
 
 ```json
-{"action":"advise","goal":"power","knowledgeKit":"/local/PCB-K45-local.zip","designDirectory":"/local/design","outputDirectory":"/local/reports/rail"}
+{"action":"advise","goal":"power","knowledgeKit":"/local/review.zip","designDirectory":"/local/design","outputDirectory":"/local/reports/rail"}
 ```
 
 工具从已验收的功能回路提取储能、去耦、驱动地脚和主控地脚，在原网表内改接一条非保护支路。保持元件位姿和其他支路，重新验证整网。无外部驱动时复核馈电与主控旁路。此模式不接受 `net`。用下方复验命令，把 `adviceDirectory` 指向刚生成的供电试算目录，只复验预筛首选一组。复验后打开 `power.html` 逐条选择地铜回程，同步比较两份工程的顶层、底层和去回长度。未产生试验副本时查看 `comparison.html`。
@@ -165,7 +171,7 @@ macOS 上默认使用桌面用户的临时目录连接编辑器，助手仍有�
 **可选的信号参考地试验**
 
 ```json
-{"action":"advise","goal":"reference","knowledgeKit":"/local/PCB-K45-local.zip","designDirectory":"/local/design","outputDirectory":"/local/reports/buses"}
+{"action":"advise","goal":"reference","knowledgeKit":"/local/review.zip","designDirectory":"/local/design","outputDirectory":"/local/reports/buses"}
 ```
 
 在工具生成的双层主控外设板上，按重开的相反铜层检查 SPI、片选、显示控制、I²C、串口。最大直线段投影缺口超过 3 mm 或覆盖率低于 75% 时，自动尝试组合布线、调整出线与局部跨层。位置、器件、网表与供电保持不动，最多复验一组。将下一步的 `adviceDirectory` 指到本轮试算目录。比较页按信号展示原版和副本的实际总缺口、覆盖、分段最大缺口、线长变化和通孔接触层。通孔只有经 NC 镀孔位置、两面孔环和进入孔壁附近的铜线共同核实才计入。
@@ -175,7 +181,7 @@ macOS 上默认使用桌面用户的临时目录连接编辑器，助手仍有�
 **第二步　隐藏副本复验**
 
 ```json
-{"action":"test-advice","knowledgeKit":"/local/PCB-K45-local.zip","adviceDirectory":"/local/reports/trials"}
+{"action":"test-advice","knowledgeKit":"/local/review.zip","adviceDirectory":"/local/reports/trials"}
 ```
 
 此步会写入新副本。要求专业版已连接。工具重新验证独立评价、原始选案和候选图形，只对有明确驱动去回端点的任务进行原生试验。当前自动追踪支持主控引脚经串联电阻到单个 NMOS 栅极、源极回主控地的低压驱动回路。目标地脚不唯一或证据不足时保留原工程。地铜路径只说明几何可达。
@@ -187,12 +193,14 @@ macOS 上默认使用桌面用户的临时目录连接编辑器，助手仍有�
 全部指定组完成后打开 `comparison.html`。先检查目标换层、去耦、供电、回地、其它网络缺口等硬条件，再按实际走线和回路成本比较。回退时仍指向原工程。选中副本也不修改原目录。需要再次核算或在所有副本完成后重建丢失的报告时可单独运行下列请求，它不会启动编辑器。
 
 ```json
-{"action":"select-advice","knowledgeKit":"/local/PCB-K45-local.zip","adviceDirectory":"/local/reports/trials"}
+{"action":"select-advice","knowledgeKit":"/local/review.zip","adviceDirectory":"/local/reports/trials"}
 ```
 
 若派生丝印副本时打开请求已返回隐藏会话，但路径暂时无法核准，工具会用同一会话的只读身份记录核实原文件。只在尚未开始丝印修改、来源与副本一致时支持用原请求继续。无法证实身份或已有未知写入时会停止，保留工作目录与首次异常回执。
 
 向导、评价报告和工程回执只供本机使用。只有通过整轮复验且实际被选用的试验副本可作后续设计起点。
+
+### 查看工程实测
 
 **导出重开量测**　将下列请求另存为 `inspect.json`，在本地运行 `./jlc-eda design-board inspect.json`。适用于保留完整回执的双层 `busBoard` 设计目录，支持初版及自动比较后采用的调位目录。需要保留原始目录、原版和无铜工程。单独的工程文件或裁剪过的示例包无法代替这些回执。
 
@@ -315,19 +323,19 @@ export JLCEDA_PLACEMENT_ENGINE="/绝对路径/easyeda"
 - 相同输入可复用完成回执。若设计参数、模板或版本发生变化，使用新的输出目录。每个写操作保留请求和响应。只有请求而缺少响应时，不重试未知写入。保留整个目录以便审查工程状态。
 - 电源主板、市电与控制保护电路超出这些信号小板的验证范围。几何和连通检查不能证明实物安全或性能。
 
-## 3　准备一块 RC 小板
+## 3 准备一块 RC 小板
 
 1. 在嘉立创专业版新建一个本地工程，保留一块板、一页空白原理图和空 PCB。另存为 `blank.eprj2`，关闭工程。
 2. 运行 `./jlc-eda example`，在浏览器打开输出的 SVG 示意图，对照 8 个器件、13 个引脚及 IN、OUT、GND 三个网络。示意图只用于解释连接。真实库模型和原生工程由本机提供。
 3. 告诉助手模板文件的绝对路径和一个尚不存在的副本目录，先创建副本并核对空白状态。路径出错后可以修正再试。已有其他内容的目录请保留，另选新位置。
 
-## 4　检查现有小板
+## 4 检查现有小板
 
 在会话中说“请用 jlc_eda_read_board_snapshot 读取这个本地工程，报告固定件、待核实项和快照路径”。提供单页单板工程的绝对路径。助手只打开新的检查副本。没有板框、未读全的焊盘、已有铜线、特殊规则或暂不支持的几何会限制自动试算。临时目录内的快照含有设计信息，请当作私有工程资料保管。
 
 对有唯一可识别去耦对的双层无铜样板，可将 `JLCEDA_PLACEMENT_ENGINE` 设为已核验的 macOS arm64 版 easyeda-agent v1.26.1 路径并运行 `./jlc-eda verify-solver "快照绝对路径"`。它只测试固定位置的一组供电和回地。外壳、插拔区、布局优劣和其他网络仍需另行核查。
 
-## 5　试排元件
+## 5 试排元件
 
 读板后可告诉助手“用刚才的快照做初排。板宽 30 mm，高 20 mm，左上角为原点，输入排针靠左，输出靠右，两只排针旋转 270°。板边留 1 mm，器件之间留 0.5 mm。先给我看方案。”这里的尺寸和角度只适用于相应的 RC 样板。
 
@@ -337,7 +345,7 @@ export JLCEDA_PLACEMENT_ENGINE="/绝对路径/easyeda"
 
 当符合条件的可动供电电容涉及换层时，工具会比较原位、改线次序和器件旋转。预览可切换前后位置及铜层。实际推荐还需考虑机壳、操作空间和回流。离线检查不能代替原生严格 DRC、保存重开与制造层复核。当前联合试布限定双层、矩形边界与已核实的无铜输入。四层、六层和自动选层仍在研发计划中。
 
-## 6　处理中断
+## 6 处理中断
 
 请求排队时可取消。原生动作已开始时要等结果写入工作记录。使用 `./jlc-eda work-status "/完整路径/工作目录"` 只读检查记录。遇到 `pending`、`unknown` 先在助手中核对原请求和原工程现场，避免重复落件或布线。不要手工清理写锁。旧版客户端请结束写入后再切换。
 
@@ -399,7 +407,7 @@ export JLCEDA_PLACEMENT_ENGINE="/绝对路径/easyeda"
 }
 ```
 
-- 在运行包目录执行 `./jlc-eda reroute-board 重布请求.json`。多板工程在顶层再给出 `boardName`。用于接入导入接口的 `hostProject` 只打开隔离读取副本。仅使用独立隐藏会话。基准请求的 `outputDirectory` 不会被复用。当前要求 `captureDirectory`、纯走线和本地求解。外部参考工具与铺铜另行比较。
+- 在运行包目录执行 `./jlc-eda reroute-board 重布请求.json`。多板工程在顶层再给出 `boardName`。用于接入导入接口的 `hostProject` 只打开隔离读取副本。仅使用独立隐藏会话。基准请求的 `outputDirectory` 不会被复用。当前要求 `captureDirectory`、纯走线和本地求解。该步骤不包含铺铜。
 - 先重新计算同板各方案。只有 `preferred` 的端点全部连通且独立几何检查通过时，才会导入新副本。保留铜字时会额外导出无布线制造包核对独立图形，未知区域约束需单独复核。锁定铜、缺失目标、原生身份不一致时停止。工具先写入 `prepared/unrouted.epro`，再把导入结果复制到 `capture/trial.eprj2`，只在后者上操作。
 - 关闭并重新打开，核对落盘前后走线与孔、器件位置和焊盘、原理图网表、严格 DRC、两层 Gerber 和 NC 钻孔。离线复查用 `./jlc-eda review-reroute 新请求.json`，沿用运行目录 `review.json` 的 `comparisonDirectory` 和 `captureDirectory`，把 `outputDirectory` 指向新目录。输出 `review.json` 包含原生与本地的回路长度差、过孔、开短路及 DRC 示例。
 - 原生回路与本地估值逐对比对供电脚、去耦两端和回地脚。默认最多实跑 3 个不同摆位。原生槽距或可处理的布线错误、实际回路比本地估值同时多 25% 及 1 mm，会启动下一轮。调位只改自由器件，按问题网络和较长的一段尝试旋转、平移、换网格、反向搜索。网表错误不会通过改摆位解决。每轮按原约束检查，重新导入，走新副本。建议先做离线评测，确认接口、装配间隙和电源回路。
@@ -558,7 +566,7 @@ export JLCEDA_PLACEMENT_ENGINE="/绝对路径/easyeda"
 
 ### 参数筛查和确认
 
-dev.42 在 `accept-board` 的 `run` 和 `check` 中自动检查实际引脚和网络。输出 `parameters.csv` 与 `result.json` 的 `constraints`。供应料号、厂商、封装、引脚角色和相邻支路必须足以识别模型。无适用模型时仅保留原有检查。空清单不能证明整板电路已经过电气验证。当前为内置、带版本的公式与约束，未提供任意 PDF 的自动提取功能。
+在 `accept-board` 的 `run` 和 `check` 中自动检查实际引脚和网络。输出 `parameters.csv` 与 `result.json` 的 `constraints`。供应料号、厂商、封装、引脚角色和相邻支路必须足以识别模型。无适用模型时仅保留原有检查。空清单不能证明整板电路已经过电气验证。当前为内置、带版本的公式与约束，未提供任意 PDF 的自动提取功能。
 
 - [MP1584 Rev. 1.0](https://www.monolithicpower.com/en/documentview/productdocument/index/version/2/document_type/Datasheet/lang/en/sku/MP1584EN-LF-Z/document_id/204) 第 1、2、3、8、9、10、13 页。按真实脚位定位反馈分压、频率电阻、使能和补偿支路。给出典型值与超范围提示。补偿估算受有效电容、负载、ESR 和环路响应影响，不能作为稳定性证明。
 - [CoreChips SL2.1A V4.0](https://datasheet.lcsc.com/datasheet/pdf/df332af74440545569134d5952707942.pdf?productCode=C192893) 第 8 页和第 20 页图 18。分别检查 13、14 脚对地的 4.7 µF 电容，另报参考图中的 100 nF。不同供电网不能互相抵扣。
@@ -862,7 +870,7 @@ dev.42 在 `accept-board` 的 `run` 和 `check` 中自动检查实际引脚和�
 
 **选布局和试布策略**
 
-默认 `strategies` 为 `["local","area"]`。功能优先按接口、主器件、去耦件等分组尝试位置。大件优先先放占地大的器件，并使用更细的候选网格。各策略分别试布和调位，按 `priority` 比较。需要复算单策略时只保留其中一项。D 只列重排结果，`preferred` 同时考虑原位重布 B。外部工具对照和混合组单独记录。不同策略拥有独立搜索预算，不能把两组的最佳结果当作单次初排。
+默认 `strategies` 为 `["local","area"]`。功能优先按接口、主器件、去耦件等分组尝试位置。大件优先先放占地大的器件，并使用更细的候选网格。各策略分别试布和调位，按 `priority` 比较。需要复算单策略时只保留其中一项。D 只列重排结果，`preferred` 同时考虑原位重布 B。不同策略拥有独立搜索预算，请按实际运行次数理解搜索结果。
 
 固定外壳沿用原来的位置、角度和板面，仍需检查铜边与穿板占用。未知槽区、特殊半孔等不自动豁免。异形焊盘的包络用于路由，独立检查按轮廓复算。无网复合焊盘须在同一封装、同一脚号，且由制造铜与钻孔证明原本相连。评测结果中的 `verified` 不代替生产审核。
 
@@ -905,15 +913,6 @@ dev.42 在 `accept-board` 的 `run` 和 `check` 中自动检查实际引脚和�
 - EAGLE XML 可以把双层示例的两个输入路径换为 `eagleBoard` 和 `eagleSchematic`，分别指向同版 .brd 和 .sch。支持部分矩形及圆角矩形板，以原理图器件、封装、门和焊盘绑定网络。仅有源文件时，A 无制造铜验收，状态最多为 `source_comparison`。通孔、定位标识及已锁件不移动，器件装配边界与光学定位空间仍需人工复核。特殊铣槽、无法表达的铜区与禁止区会中止导入。封装内部间距问题仍按试验规则计错。
 - 所有模式都只生成离线结果。在自动摆布试验中，不完整结果返回 2，输入阻断返回 1。不能据此直接投板。
 
-### 加入 easyeda-agent 对照
-
-为配有双层制造资料的请求添加 `"compareAgent":true`，并在本机用环境变量 `JLCEDA_PLACEMENT_ENGINE` 指向已校验的 easyeda-agent v1.26.1 可执行文件绝对路径。当前适配 macOS arm64，调用前核版本和二进制摘要。该文件不包含在本工具的压缩包内。评测仅用本机 CLI 离线的 layout simulate、solve 和 check，不连接编辑器。
-
-1. 使用 `captureDirectory` 时读取同目录的原生 `routing.json` 规则。对旧版 `.epro` 请求，另给 `agentRuleCapture` 指向已导出的双层原生 routing.json，作为双方共用的实测规则模板。报告会区分本板规则与外部模板并记录摘要。间距、板边、孔径和孔外径必须与模板一致，指定线宽符合模板下限。不能同时使用 EAGLE 或 `groundPlane`。锁定件、间距、禁放区和距离约束由统一检查器复核。
-2. B 为本地原位重布，C 为本地初排。参考组分别在 B 和 C 同一位姿上执行独立布线，输入采用相同的端点、线宽、首轮线序、网格与路由状态上限。参考联合调位另试指定的 `groups`。状态计数定义、内核启发式与计算时间可能不同。参考引擎内部使用原生线间距矩阵，本地按统一间距保守搜索，两方完整输出都按统一几何检查验收。
-3. 另从原版位置和移除自由位置后的无网机械起点各跑常规、分散摆件。机械起点保留固定件、主器件优先与明确的距离约束。未全部安置或位置违规只供观察。通过的摆位会交给双方各自试布，标为混合的结果仅表示参考摆件与本地路由的组合。
-4. `comparison.html` 增加第三栏，`agent.json` 保存位置、输入、规则来源、完整或未完成的求解记录及独立复核。主状态与退出码仍针对本地 A～D。另查 `result.json` 中 `agent.fixedOriginalVerified` 和 `agent.independentReplanVerified`，前者表示参考工具原位重布通过，后者表示参考工具从机械起点独立摆布通过。局部路径数不等于连通数。圆角板在参考求解器用内接多边形，完整输出回到原板框复验。尚未覆盖原生写回、严格 DRC 和新制造铜。
-
 ### 新增手册约束与适用范围
 
 在 `accept-board check` 的 `constraints.findings` 中，每条记录带原理图位号、引脚或对应网络、证据和待核条件。具体型号与已知订货号或厂商、两侧引脚网络匹配后才检查。换工程时按拓扑重新识别。未知型号保持未覆盖，`screened` 仅表示这条规则符合给定条件。
@@ -929,7 +928,7 @@ dev.42 在 `accept-board` 的 `run` 和 `check` 中自动检查实际引脚和�
 
 ### 并联电容的回路复验
 
-dev.44 可在已有差分调长结果的双层板上复验同一芯片的多条去耦支路。复制已通过 `reroute-board inspect-local` 写入验收的 `benchmark.json`，保留原 `captureDirectory`、原生规则、`ruleSource`、优先供电端点和锁定接口，只更换输出目录，增加下列字段。两个目录分别指向源工程导入证据和已布线的重开证据。
+可在已有差分调长结果的双层板上复验同一芯片的多条去耦支路。复制已通过 `reroute-board inspect-local` 写入验收的 `benchmark.json`，保留原 `captureDirectory`、原生规则、`ruleSource`、优先供电端点和锁定接口，只更换输出目录，增加下列字段。两个目录分别指向源工程导入证据和已布线的重开证据。
 
 ```json
 {
@@ -947,7 +946,7 @@ dev.44 可在已有差分调长结果的双层板上复验同一芯片的多条�
 
 ### 参数风险与可选方案
 
-本地 dev.44 在 `accept-board check` 导出 `parameter-actions.csv`，在验收结果和 `revise-board review` 返回 `guidance.rows`。每条记录包括对应位号、实际料单、原有标注、匹配的目录参数、风险、方案、缺少的依据和能追溯的去回路径。未覆盖的器件仍按原来的设计审查处理。新的建议不能覆盖原有冲突。
+在 `accept-board check` 导出 `parameter-actions.csv`，在验收结果和 `revise-board review` 返回 `guidance.rows`。每条记录包括对应位号、实际料单、原有标注、匹配的目录参数、风险、方案、缺少的依据和能追溯的去回路径。未覆盖的器件仍按原来的设计审查处理。新的建议不能覆盖原有冲突。
 
 - 只有订货号、型号、封装和标称值同时匹配，才会标记目录值相符。三位数电容码只按[常见编码示例](https://m.samsungsem.com/resources/file/global/support/product_catalog/MLCC_2512.pdf#page=6)给出有条件的 pF 解释，不改动原标注或批准选料。
 - [MP1584 补偿参考](https://www.monolithicpower.com/en/documentview/productdocument/index/version/2/document_type/Datasheet/lang/en/sku/MP1584EN-LF-Z/document_id/204)只在频率可用时展示标称估算。频率的十分之一是设计参考，无法替代负载、偏压曲线和环路裕量。没有可靠输入就不输出换件结论。

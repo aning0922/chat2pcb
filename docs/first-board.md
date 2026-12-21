@@ -1,55 +1,88 @@
 # Your first board
 
-Run commands from the unpacked runtime root or a built checkout. The examples assume a Mac with a POSIX shell. Keep each design in a separate directory. All three stages use the same CLI.
+Build the [ATtiny404 panel](../examples/design-board/panel.json) shown in the [gallery](../README.md). Work from the root of the unpacked runtime or a built checkout. Keep the entire directory together.
 
-## 1. Plan offline
+| Goal | What you need |
+| --- | --- |
+| Plan the circuit | Node.js 20+ and the runtime |
+| Create a schematic and sync the PCB | macOS, JLCEDA Pro, the official CLI, library access and a blank local project |
+| Route and check the board | An Apple silicon Mac, the pinned solver and Python CAM tools below |
+
+## Plan offline
+
+Make a copy of the brief so you can experiment without changing the example. Pick an unused filename if `board.json` already exists.
 
 ```sh
-cp examples/design-board/filter.json board.json
+cp -n examples/design-board/panel.json board.json
 ./jlc-eda design-board board.json
 ```
 
-The file starts with `"action": "plan"`. Edit the copy. For example, change `brief.circuit.targetHz` and compare the modeled pole range with the original. Check `plan.nodes` against your wiring. In this circuit J1 pin 1 goes through R1 to J2 pin 1. C1 connects the output to ground. Both headers use pin 2 for ground. Each net has a test point.
+For the unchanged brief, check these fields in the JSON response.
 
-An agent with shell access can edit the brief and run the command. Ask it to confirm missing limits before selecting parts. The [other examples](../examples/design-board/panel.json) use different circuit fields. The local [form](../examples/design-board/start.html) is in Chinese. Open it from disk to generate a request.
+| Field | Expected value | Why it matters |
+| --- | --- | --- |
+| `plan.mcu` | `ATtiny404` | The pin assignment uses both I²C and SPI. |
+| `plan.nodes.SCK` | `["U1.13", "J4.2"]` | The clock runs from the controller to the display connector. |
+| `plan.metrics.totalMA` | `70.2` | The estimate includes 44 mA for the external modules. Confirm your actual loads. |
+| `plan.metrics.spiHz` | `625000` | The planner chooses a divider under the requested 800 kHz limit. Check the firmware clock. |
 
-## 2. Create the schematic and sync an unrouted PCB
+Try changing `brief.board.ports.uart` from `right` to `left`, then repeat the command. Look at `plan.spec.board.ports`. A plan expresses the requested sides. Physical fit still needs a layout trial. Restore the original brief before following the gallery example.
 
-Use JLCEDA Pro on macOS with library access. Save a blank local project with one sheet and one empty two-layer PCB as an `.eprj2` file and close that project. Leave the editor running. Run `./jlc-eda doctor`. If disconnected, check `JLCEDA_CLI_PATH` and the editor session. Set environment overrides before setting up a client.
+A shell-enabled agent can prepare this file for you. You can also open the [local form](../examples/design-board/start.html) from disk. The form is in Chinese.
 
-Change the top-level action in board.json to `source`. Add these top-level fields alongside `brief`, substituting your absolute paths. The output parent must exist and the destination must be new.
+## Prepare the editor
+
+1. Open JLCEDA Pro. Create a local project with one blank schematic sheet and one empty two-layer PCB. Leave out the board outline, parts and copper.
+2. Save it as `blank.eprj2`. Close the project and leave the editor running.
+3. Run `./jlc-eda doctor` and look for `editorConnected: true`. If needed, set `JLCEDA_CLI_PATH` to the official CLI executable. Set environment overrides before generating your client profile.
+
+Use a fresh destination whose parent directory already exists. Keep both the template and your brief outside that destination.
+
+## Create an editable project
+
+Keep the entire `brief` object in `board.json`. Change the top-level `action` to `source` and add the following two fields alongside `brief`, using absolute paths on your Mac.
 
 ```json
 {
   "blankTemplatePath": "/absolute/path/blank.eprj2",
-  "outputDirectory": "/absolute/path/filter-01"
+  "outputDirectory": "/absolute/path/panel-01"
 }
 ```
 
-Run `./jlc-eda design-board board.json` again. Check source.html and source.json in the output directory for selected parts, packages, pins and nets. If the library or template check fails, resolve the mismatch before continuing.
+Run `./jlc-eda design-board board.json` again. Check the actual library matches, packages and pin numbers in `source.html` and `source.json`. At this point the PCB is synchronized and unrouted. You can also skip this stage and use `run` directly with a fresh output directory.
 
-## 3. Route and verify
+## Route and verify
 
-Full routing currently targets Apple silicon. Obtain [easyeda-agent v1.26.1](https://github.com/zhoushoujianwork/easyeda-agent/releases/tag/v1.26.1) separately. Use the executable easyeda_darwin_arm64. Check its SHA-256 against the [pinned digest](https://github.com/aning0922/chat2pcb/blob/v0.12.0-alpha.2/src/board-solve.mjs) before granting execution permission with `chmod +x "$JLCEDA_PLACEMENT_ENGINE"`. Install uv and cache the Python dependencies while online. The CAM scripts run offline.
+Download `easyeda_darwin_arm64` from [easyeda-agent v1.26.1](https://github.com/zhoushoujianwork/easyeda-agent/releases/tag/v1.26.1). The solver is a separate dependency. Install uv, then set the path and check the binary.
 
 ```sh
 export JLCEDA_PLACEMENT_ENGINE="/absolute/path/easyeda_darwin_arm64"
 shasum -a 256 "$JLCEDA_PLACEMENT_ENGINE"
+```
+
+The expected SHA-256 is `819a7460c254f261dbb041584735ef98e379475374ba2a08e7221aa23361f973`. Stop if it differs. Once it matches, grant execution permission and prepare the CAM environment while online. The verification scripts use the local cache.
+
+```sh
+chmod +x "$JLCEDA_PLACEMENT_ENGINE"
 uv run --python 3.12 --with gerbonara==1.6.3 --with shapely==2.2.0 python -c "import gerbonara, shapely"
 ```
 
-Set the action to `run` and repeat the design command. You can reuse the successful source directory with the same version, template and brief, or start at this step with a new destination. The optional research kit for advanced review is separate and is not required here.
+If an agent will run the command, repeat client setup and start the agent from this configured shell. Set `action` to `run` in the same request. Reuse a successful `source` directory only when the version, template and brief are unchanged. Run `./jlc-eda design-board board.json` in the shell where you set the solver path.
 
-| Output | Review |
+| File | What to look for |
 | --- | --- |
-| result.html | Layout selection, routing and links to manufacturing files |
-| delivery/trial.eprj2 | Editable design from the closed and reopened copy |
-| verification.json | Pin assignments, component positions, DRC, exported copper and NC drill evidence |
+| `result.html` | Chosen layout, routing and links to manufacturing exports |
+| `delivery/trial.eprj2` | Editable copy of the saved and reopened board |
+| `verification.json` | Pin mapping, placement, strict DRC, copper layers and NC drill checks |
+| `quality.html` | Controller board measurements and remaining review items |
 
-Treat a run as software-verified only with `status: "verified"` and complete matching evidence. Inspect footprints, orientation, board outline, electrical limits and assembly before fabrication. A solver timeout leaves feasibility open. If a write is pending or unknown, preserve the directory, inspect the existing operation and avoid repeating the write.
+A successful full run returns `verified`. Check that the evidence corresponds to the file you plan to use. The exact routing can vary. Recheck the board after any edit. Assess component orientation, enclosure fit, supply limits and assembly before ordering.
 
-## Profiles and upgrades
+## If a run stops
 
-The launcher keeps separate profiles in `~/.jlc-eda/clients`. Use `JLC_EDA_CONFIG_DIR` to choose an isolated location. For example, `./jlc-eda setup dsh` previews a profile and `./jlc-eda remove dsh --apply` removes a managed one. Restart after a version or path change. For a background-only session set `JLC_EDA_HEADLESS_ONLY=1` for both setup and start. Interactive steps may remain pending.
+- **No layout found** · A search timeout leaves feasibility open. Check fixed connectors, footprints and keepouts before changing dimensions.
+- **Pending or unknown write** · Keep the whole directory. Read the existing operation and its receipts before taking any further action. Do not resend it under a new ID.
+- **Stale profile** · Use `./jlc-eda status`. From the new runtime root, regenerate the profile for your client and restart it. Set `JLC_EDA_CONFIG_DIR` to isolate profiles.
+- **Background work** · Set `JLC_EDA_HEADLESS_ONLY=1` for setup and start to require a hidden editor session. Steps that need UI may remain pending.
 
-Existing clones can update their remote with `git remote set-url origin https://github.com/aning0922/chat2pcb.git`. Existing downloads for [CopperBrief](https://github.com/aning0922/chat2pcb/releases/tag/v0.12.0-alpha.1) and [codex-jlc-eda](https://github.com/aning0922/chat2pcb/releases/tag/v0.11.0-alpha.3) retain their original filenames.
+[Agent setup](../README.md#connect-an-agent) · [MCP reference](mcp.en.md) · [Board checks](validation.md)

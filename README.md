@@ -1,22 +1,78 @@
 # Chat2PCB — AI PCB Design for JLCEDA Pro
 
-**Design a small PCB with your AI agent and keep editing it in JLCEDA Pro.**
+Tell **Codex, Claude Code or DeepSeek Harness** what to connect and where it needs to fit. Chat2PCB builds an editable schematic and two-layer PCB for supported low-voltage circuits, then checks the saved design against the fabrication files.
 
-[简体中文](README.zh-CN.md) · [Download the runtime](https://github.com/aning0922/chat2pcb/releases/download/v0.12.0-alpha.2/chat2pcb-0.12.0-alpha.2-runtime.zip) · [First board](docs/first-board.md) · [MCP tools](docs/mcp.en.md) · [Contribute](CONTRIBUTING.md)
+**[Download Alpha for macOS](https://github.com/aning0922/chat2pcb/releases/download/v0.12.0-alpha.3/chat2pcb-0.12.0-alpha.3-runtime.zip)** · [Quick start](#quick-start) · [Connect an agent](#connect-an-agent) · [Routing example](#two-fewer-vias-on-the-same-board) · [简体中文](README.zh-CN.md)
 
-| ATtiny404 · Sensor panel | CH32V003 · RISC-V | ATtiny1604 · Shared I²C |
+| ATtiny404<br>Sensor panel | CH32V003<br>RISC-V | ATtiny1604<br>Shared I²C |
 | :---: | :---: | :---: |
 | ![ATtiny404 · Sensor panel assembly render](docs/assets/boards/panel-assembly.jpg) | ![CH32V003 · RISC-V assembly render](docs/assets/boards/riscv-assembly.jpg) | ![ATtiny1604 · Shared I²C assembly render](docs/assets/boards/shared-assembly.jpg) |
-| 60 × 46 mm · 18 parts | 56 × 42 mm · 16 parts | 54 × 40 mm · 16 parts |
+| 60 × 46 mm<br>18 parts | 56 × 42 mm<br>16 parts | 54 × 40 mm<br>16 parts |
 | [Brief](examples/design-board/panel.json) · [Schematic](docs/assets/boards/panel-schematic.png) · [PCB](docs/assets/boards/panel-pcb.png) | [Brief](examples/design-board/riscv.json) · [Schematic](docs/assets/boards/riscv-schematic.png) · [PCB](docs/assets/boards/riscv-pcb.png) | [Brief](examples/design-board/shared.json) · [Schematic](docs/assets/boards/shared-schematic.png) · [PCB](docs/assets/boards/shared-pcb.png) |
 
-These two-layer boards started with the linked JSON briefs. The assembly renders use exported Gerber layers, drill data and placement coordinates. Parts are simplified and board colors are illustrative. [How we checked the designs](docs/validation.md#board-gallery)
+*Open a brief to try it, or a drawing to see the JLCEDA Pro export. The 3D renders use actual placement and fabrication data with simplified parts and illustrative colors.*
 
-## From a request to a routed board
+## Quick start
 
-> I have 60 × 46 mm for a 3.3 V controller. Put the I²C sensor and programming header at the top, the SPI display and status LED at the bottom, power on the left, and UART and a button on the right.
+Try the **ATtiny404 panel** with Node.js 20+. Unpack the [runtime ZIP](https://github.com/aning0922/chat2pcb/releases/tag/v0.12.0-alpha.3), open a terminal in the extracted folder and run this offline command. No editor, account or agent is required.
 
-Chat2PCB selected an **ATtiny404** and routed all 17 nets. Follow the display clock from **U1 pin 13** to **J4 pin 2**. The saved route measures **15.62 mm** with one via. Both I²C lines reach J3 without changing layers.
+```sh
+./jlc-eda design-board examples/design-board/panel.json
+```
+
+Look for `"status": "planned"`. The planner selects an **ATtiny404**, budgets **70.2 mA** and maps the display clock to `U1.13` and `J4.2`. You can check the wiring in `plan.nodes` before creating any project.
+
+<details>
+<summary>Build from source or try a smaller circuit</summary>
+
+From a clean checkout or source ZIP, install the locked dependencies and build the CLI first. Skip this step for the runtime ZIP.
+
+```sh
+npm ci --ignore-scripts
+npm run build
+```
+
+For a passive circuit, run the [1.6 kHz low-pass example](examples/design-board/filter.json).
+
+```sh
+./jlc-eda design-board examples/design-board/filter.json
+```
+
+With the specified source and load, the planner selects 10 kΩ and 10 nF. Change `brief.circuit.targetHz` in a copy and compare the predicted range in `plan.metrics.poleHz`.
+
+</details>
+
+## Connect an agent
+
+Choose one installed client. Omit `--apply` to preview its profile. The launcher keeps profiles in `~/.jlc-eda/clients` and loads the selected one for the new session.
+
+| Client | Configure | Start |
+| --- | --- | --- |
+| Codex CLI | `./jlc-eda setup codex --apply` | `./jlc-eda start codex` |
+| Claude Code | `./jlc-eda setup claude --apply` | `./jlc-eda start claude` |
+| DeepSeek Harness | `./jlc-eda setup dsh --apply` | `./jlc-eda start dsh` |
+
+For a **new board**, use a client with shell access to run the CLI. Start in the Chat2PCB folder and try this request.
+
+> Start from `examples/design-board/panel.json`. My 3.3 V controller must fit in 60 × 46 mm. Put the I²C sensor and programming header along the top, the SPI display and LED along the bottom, power on the left, and UART and a button on the right. Ask about missing limits. Run the offline plan and show me the pin map and current budget first.
+
+For an **existing project**, open JLCEDA Pro on macOS and give the agent the project path along with this request.
+
+> Call `jlc_eda_doctor`. Open an inspection copy of my project, compare the schematic nets with the PCB pads, list any mismatches and close the copy. Leave my original unchanged.
+
+For editor work, check that `jlc_eda_doctor` reports `0.12.0-alpha.3`, 37 tools and `editorConnected: true`. Other MCP clients can launch `/absolute/path/to/jlc-eda mcp` over stdio. [MCP reference](docs/mcp.en.md) · [Supported workflows](docs/development-status.md)
+
+## Build the panel
+
+**Full routing requires an Apple silicon Mac**, JLCEDA Pro with its official CLI and component library, a closed blank `.eprj2` template, the pinned solver and Python CAM dependencies. Follow the [first-board guide](docs/first-board.md) to set them up. The examples use low-voltage signals. Some CLI messages and local reports are in Chinese.
+
+| Action | What to review |
+| --- | --- |
+| `plan` | Check the part choices, pin assignments and power budget offline. |
+| `source` | Inspect the generated schematic and unrouted PCB in a new project. Review the library matches in `source.html`. |
+| `run` | Open `result.html` for the selected layout, editable project, Gerbers, NC drills, BOM and pick-and-place files. |
+
+Here is the panel after routing. The SPI clock from **U1 pin 13 to J4 pin 2** measures **15.62 mm** with one via. Both I²C lines reach J3 without changing layers.
 
 | ATtiny404 schematic | Routed PCB |
 | :---: | :---: |
@@ -46,81 +102,30 @@ U2 regulates the 5 V input to 3.3 V. The sensor at J3 and display at J4 share SD
 
 </details>
 
-**Alpha · 0.12.0-alpha.2** · [MIT](LICENSE) · Local CLI and MCP · Codex CLI, Claude Code, dsh
+## Two fewer vias on the same board
 
-## Try the panel offline
+The ATtiny1604 board connects a sensor and a display to the same I²C bus. With every component fixed, the revised route keeps SDA on the top layer from U1 to J3. The dashed lines show the bottom layer between the two headers.
 
-Install **Node.js 20+**. Unpack the [runtime ZIP](https://github.com/aning0922/chat2pcb/releases/tag/v0.12.0-alpha.2) into a new folder and open a terminal there. Keep the entire folder together. This example runs without an agent, editor or account.
+![Two I²C routes at the same scale. SDA loses two vias and SCL ground coverage increases from 65.7% to 88.4%.](docs/assets/shared-routing.svg)
 
-```sh
-./jlc-eda design-board examples/design-board/panel.json
-```
+Total trace length increased by **2.08 mm**. Ground copper on the opposite layer now covers **88.4%** of the clock path, up from **65.7%**. Signal quality still needs a bench test. [How we measured it](docs/validation.md#routing-example)
 
-Expect `status: "planned"`, the ATtiny404 and the wiring table in `plan.nodes`. This command only computes the plan. The drawings above come from native editor runs. Some summaries and editor messages are in Chinese.
+## Before fabrication
 
-<details>
-<summary>Try a simpler RC filter</summary>
+Open `delivery/trial.eprj2` to keep editing. Check `verification.json` for the saved board’s netlist, copper, design rules and manufacturing layers. A `verified` result applies to that revision. Recheck after any edit.
 
-```sh
-./jlc-eda design-board examples/design-board/filter.json
-```
-
-Look for `status: "planned"`. With a source up to 50 Ω and a load of at least 1 MΩ, the [example](examples/design-board/filter.json) selects **10 kΩ and 10 nF**. Its predicted cutoff spans **1.425–1.804 kHz** across the modeled conditions. The JSON includes part numbers, pin connections and alternatives. No project has been written.
-
-</details>
-
-<details>
-<summary>Build from source instead</summary>
-
-GitHub source archives need a build. From a clean checkout, run the same example after these commands.
-
-```sh
-npm ci --ignore-scripts
-npm run build
-```
-
-</details>
-
-## Connect your agent
-
-For native work, open **JLCEDA Pro on macOS** with the official CLI available. Choose one installed client. Preview its configuration by omitting `--apply`.
-
-| Client | Create or update profile | Start a session |
-| --- | --- | --- |
-| Codex CLI | `./jlc-eda setup codex --apply` | `./jlc-eda start codex` |
-| Claude Code | `./jlc-eda setup claude --apply` | `./jlc-eda start claude` |
-| DeepSeek Harness | `./jlc-eda setup dsh --apply` | `./jlc-eda start dsh` |
-
-Ask the agent to call `jlc_eda_doctor`. Check for `0.12.0-alpha.2`, **37 tools** and `editorConnected: true`. Other stdio clients can launch the absolute path to `jlc-eda` with argument `mcp`. [MCP examples and tool reference](docs/mcp.en.md)
-
-**New boards use the CLI.** Give a shell-enabled agent the folder path and the following request. In an MCP-only client, run the planning command yourself and share the result.
-
-> Use Chat2PCB’s panel.json as a starting point. I need an I²C sensor, an SPI display and a button. Keep the power connector on the left. Ask me about missing electrical limits, then run design-board in plan mode. Show the pin map and power budget before writing anything.
-
-## From a plan to a board
-
-| Start with | What to check |
-| --- | --- |
-| [Filter](examples/design-board/filter.json) · [Divider](examples/design-board/divider.json) · [NTC](examples/design-board/ntc.json) | Signal range, loading, tolerances and test points |
-| [ATtiny panel](examples/design-board/panel.json) · [CH32V003](examples/design-board/riscv.json) | Pin conflicts, programming pins, bus speed and current budget |
-| [Existing RC board walkthrough](examples/rc-filter/README.md) | Replace a capacitor in a copy and verify that the original copper survives |
-
-A full run needs **Apple silicon**, a closed blank `.eprj2` template, library access, a pinned external solver and Python CAM dependencies. Follow the [first-board guide](docs/first-board.md) to move from `plan` to `source` or `run`. Open `result.html` to inspect the chosen layout, editable project, Gerbers, NC drills, BOM and placement data.
-
-### What has been tested
-
-The dev.52 build created a two-layer timer board from a blank template. After reopening, it had **14 parts, 17 nets, 21 vias, zero unrouted connections and zero strict DRC errors**. A separate regression reopened **21 existing boards**. [Validation record](docs/validation.md)
-
-General four- and six-layer generation, mains circuits and motor power stages are outside this preview. Software verification leaves enclosure fit, assembly, firmware and electrical performance for physical review. Chat2PCB places no orders. [Roadmap](docs/roadmap.md)
+- **Supported** · Selected two-layer controllers, sensor and display interfaces, [filters](examples/design-board/filter.json), [dividers](examples/design-board/divider.json) and [NTC inputs](examples/design-board/ntc.json).
+- **Outside this preview** · General multilayer generation, mains circuits and motor power stages.
+- **Check on hardware** · Connector clearance, polarity, assembly orientation, firmware and electrical performance. Chat2PCB places no orders.
 
 ## Upgrading
 
-Chat2PCB was previously called **CopperBrief** and **codex-jlc-eda**. The launcher stays `./jlc-eda`, the plugin stays `jlc-eda` and MCP names keep the `jlc_eda_` prefix. Finish pending work in the old version. Unpack separately, repeat setup from the new folder and restart the client with one server enabled. Check `./jlc-eda status` for stale profiles. [Release notes](docs/releases/0.12.0-alpha.2.md)
+Finish pending jobs before switching versions. Unpack the new runtime separately, repeat setup and restart the client. Use `./jlc-eda status` to find stale profiles. Upgrading from CopperBrief or codex-jlc-eda? The `./jlc-eda` launcher, plugin ID and MCP tool names are unchanged. [Release notes](CHANGELOG.md)
 
-## Help improve Chat2PCB
+## Contribute
 
-Found a constraint the planner mishandles? [Open an issue](https://github.com/aning0922/chat2pcb/issues) with a small synthetic brief, the expected result and the version. [Contributing](CONTRIBUTING.md) covers tests and pull requests.
+If a constraint produces a surprising result, [open an issue](https://github.com/aning0922/chat2pcb/issues/new/choose) with a small synthetic brief, the expected behavior and your version. [Run the checks](CONTRIBUTING.md) · [Roadmap](docs/roadmap.md)
 
-Local files may reach your AI provider through tool results. Library searches can contact JLCEDA. Keep private boards and logs out of issues. [Private security reports](SECURITY.md) · [Third-party notices](THIRD_PARTY_NOTICES.txt) · [Changelog](CHANGELOG.md)
+Tool results may reach your AI provider. Library lookups may contact JLCEDA. Keep private designs and logs out of issues. [Report a security issue privately](SECURITY.md).
 
-Independent community project. No affiliation with JLCEDA or the supported AI clients.
+[MIT](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.txt) · [Image and model sources](docs/sources-and-licenses.md) · Independent community project.

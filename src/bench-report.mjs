@@ -16,7 +16,7 @@ export function benchHtml(summary,trials,films,agent){
   return '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">'+
     '<meta name="viewport" content="width=device-width,initial-scale=1"><title>双层布局布线对照</title>'+
     '<style>'+css+'</style></head><body><main>'+
-    '<header>DIY 小板助手　/　双层离线评测</header><h1>布局与布线对照</h1><p id="intro"></p>'+
+    '<header>Chat2PCB　/　双层板离线检查</header><h1>布局与布线对照</h1><p id="intro"></p>'+
     '<div id="matrix"></div><div id="controls"><label>左侧 <select id="left"></select></label>'+
     '<label>对照 <select id="right"></select></label>'+
     (agent?'<label>参考与混合 <select id="agent"></select></label>':'')+
@@ -26,7 +26,7 @@ export function benchHtml(summary,trials,films,agent){
     '<label><input type="checkbox" id="film" checked>铜面</label><label><input type="checkbox" id="paths" checked>回地与缺口</label></div>'+
     '<div class="pair"><figure id="a"></figure><figure id="b"></figure>'+(agent?'<figure id="ref"></figure>':'')+'</div>'+
     '<p class="key">红色为顶层，蓝色为底层，金色为焊盘和孔。两图保持同一板框、比例和视角。<span id="legend"></span></p>'+
-    (agent?'<h2>参考工具复核</h2><div id="agentNotes"></div>':'')+
+    (agent?'<h2>可选求解器复核</h2><div id="agentNotes"></div>':'')+
     '<h2>反馈与取舍</h2><div id="why"></div><h2>复核范围</h2><ul id="limits"></ul>'+
     '<footer><a href="result.json">结果与条件</a>　<a href="trials.json">本地试算与失败记录</a>'+(agent?'　<a href="agent.json">参考输入、原始报告与复核</a>':'')+'</footer>'+
     '</main><script>('+render.toString()+')('+JSON.stringify(payload).replaceAll('<','\\u003c')+')</script></body></html>';
@@ -117,8 +117,8 @@ function render({strategies,summary:s,groups,orderOnly,choices,variants,controls
       'neutral/spread':'机械初排 · 分散','original/normal':'原位 · 常规','original/spread':'原位 · 分散'}[tag]??tag.replace('joint/','联合平移 '));
     const ref=s.agent;
     const log=t=>add(el('agentNotes'),'p',t);
-    log('easyeda-agent '+ref.version+' · '+(ref.ruleCapture.source==='paired-capture'?'本板原生规则快照':'另板原生规则快照，双方共用')+
-      '。固定原位对 B，固定本地初排对 C。参考求解器失败时不调用其他布线器补线。对照限双层纯走线，原版含有的铺铜不参与重排。');
+    log('求解器 '+ref.version+' · '+(ref.ruleCapture.source==='paired-capture'?'本板原生规则快照':'指定工程的原生规则快照')+
+      '。固定原位和固定初排分别沿用 B 和 C 的摆位。求解未完成时保留失败原因。仅检查双层走线，原版铺铜不参与重排。');
     const count=r=>r.eligible?r.returned+'/'+r.requested+' · 已核':r.solverStatus==='pass'?'复核未过':r.solverStatus==='timeout'?'超时':r.states?'未完成':'输入待查';
     for(const r of ref.routes){
       const ok=r.eligible;
@@ -133,9 +133,9 @@ function render({strategies,summary:s,groups,orderOnly,choices,variants,controls
       row(['混合 · '+describe(g.tag.slice(6)),g.returned+'/'+g.requested+(ok?' · 已核':' · 待查'),ok?g.lengthMM.toFixed(2):'—',
         ok?g.otherVias:'—',ok?g.groundVias:'—',g.loopMm?.toFixed(2)??'—'],!ok);
     }
-    if(ref.hybrids.length)log('混合组沿用参考工具的已通过摆位，交给本地试布器。对照的参考路线使用相同端点和首轮线序，混合结果不计入任一方的独立成绩。');
-    if(ref.fixedInitialBlocked)log('本地初排未通过参考工具的摆位复核，固定初排组未试布。');
-    if(ref.seedBlocked)log('无网摆放未找到合格起始位置，参考工具仅测原版位置。');
+    if(ref.hybrids.length)log('混合方案采用已复核的摆位和本地布线。请分别核对布局和路径，不能把局部结果视为整板通过。');
+    if(ref.fixedInitialBlocked)log('本地初排未通过求解器的摆位复核，固定初排组未试布。');
+    if(ref.seedBlocked)log('无网摆放未找到合格起始位置，求解器仅测原版位置。');
     for(const p of ref.placements)log(describe(p.tag)+' · 移动 '+p.moved+' 件，未安置 '+p.metrics.unplaced+
       ' 件，位置约束问题 '+p.issues+' 项。'+(p.ready?'已提交参考求解器。':'仅展示未采用的摆位。'));
     for(const g of controls){
@@ -144,8 +144,8 @@ function render({strategies,summary:s,groups,orderOnly,choices,variants,controls
       names[i]=g.agentKind==='hybrid'?'混合 · '+describe(g.tag.slice(6)):'参考 · '+describe(g.tag)+(g.agentKind==='pose'?' · 仅摆件':'');
       add(el('agent'),'option',names[i]).value=i;
     }
-    log('两工具的状态计数方式不同。机械初排只使用尺寸、固定件、优先器件及已声明的距离约束。参考调位与本地反馈分项列出，原版和新候选不作制造等价比较。');
-    if(ref.radius)log('参考工具以圆角内接多边形试布。两种工具的完整结果都按原圆角独立复算。');
+    log('不同搜索策略的状态计数方式不同。机械初排只使用尺寸、固定件、优先器件及已声明的距离约束。参考调位与本地反馈分项列出，原版和新候选不作制造等价比较。');
+    if(ref.radius)log('求解器以圆角内接多边形试布。完整结果按原圆角独立复算。');
   }
   el('left').value=controls?'0':s.C?'2':'0';
   el('right').value=controls?'1':s.D?'3':'1';

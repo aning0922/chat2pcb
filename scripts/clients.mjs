@@ -148,7 +148,7 @@ async function main() {
       '  ./jlc-eda start codex|claude|dsh    用所选助手启动新会话\n'+
       '  ./jlc-eda remove codex|claude|dsh   预览移除，加 --apply 生效\n'+
       '  ./jlc-eda example                   创建空白模板与 RC 示例指引\n'+
-      '  ./jlc-eda benchmark-board 请求文件   双层成品板四组离线评测，不调用编辑器\n'+
+      '  ./jlc-eda benchmark-board 请求文件   双层板布局与布线离线检查，不调用编辑器\n'+
       '  ./jlc-eda improve-reference 请求文件 基于实测地铜缺口重布，重铺后比较\n'+
       '  ./jlc-eda revise-board 请求文件      依据器件约束生成独立修订候选并复核\n'+
       '  ./jlc-eda pour-board 请求文件        在隐藏副本原生铺地、重铺并复核制造铜\n'+

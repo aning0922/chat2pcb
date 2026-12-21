@@ -2,7 +2,7 @@
 
 ## Current status / 当前状态
 
-Use the [current preview](https://github.com/aning0922/chat2pcb/releases/tag/v0.12.0-alpha.2). The 0.12.0-alpha.1 and 0.12.0-alpha.2 releases share a dependency set. Earlier 0.11 releases contain outdated dependencies. See the [dependency assessment](docs/dependency-security.md). No security maintenance period, bounty or response deadline is promised.
+Use the [current preview](https://github.com/aning0922/chat2pcb/releases/tag/v0.12.0-alpha.3). The 0.12.0 alpha releases share a dependency set. Earlier 0.11 releases contain outdated dependencies. See the [dependency assessment](docs/dependency-security.md). No security maintenance period, bounty or response deadline is promised.
 
 ## Private reporting / 私密报告
 
