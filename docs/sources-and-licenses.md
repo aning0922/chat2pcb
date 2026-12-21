@@ -33,3 +33,9 @@ Chat2PCB 0.12.0-alpha.3 · 原项目版权署名保留。示例 JSON 为功能�
 The gallery shows this project's own examples. The schematic and PCB PNGs are direct drawing exports. The assembly JPEGs are original Blender renders using the same designs and simplified component geometry. The [routing diagram](assets/shared-routing.svg) plots the two saved I²C paths from the public shared-bus example at one scale. Labels and pad outlines are simplified. No third-party 3D models, editor screenshots, design archives or fabrication files are included. [Verification details](validation.md#board-gallery)
 
 图库仅展示项目自有公开示例。原理图和 PCB 为原生图纸导出。装配图用本项目自行构建的简化外形渲染。图片不授予器件库或其他第三方素材的再分发权。新增或更改图片须核对来源、可见内容和元数据，复核后更新 `release-files.json` 中对应的 SHA-256。
+
+## Interactive panel demo / 交互演示
+
+The [interactive demo](https://aning0922.github.io/chat2pcb/) and README animation show the same ATtiny404 example. The schematic and board views use the native exports. Placement and routing views are redrawn from the saved design. The sequence is illustrative and the assembly uses simplified parts. Trace lengths exclude copper pours and vertical travel through vias. [Site source and font licenses](https://github.com/aning0922/chat2pcb/tree/gh-pages)
+
+[交互演示](https://aning0922.github.io/chat2pcb/?lang=zh)和 README 动画展示同一个 ATtiny404 示例。原理图和 PCB 视图使用原生导出图，布局与走线按保存的工程数据绘制。动画节奏与装配外形仅作示意。走线长度不计铺铜和过孔垂直距离。网站代码和字体许可见 [gh-pages 分支](https://github.com/aning0922/chat2pcb/tree/gh-pages)。

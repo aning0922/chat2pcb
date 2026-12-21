@@ -1,20 +1,50 @@
-# Chat2PCB · AI 画板助手
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/front/chat2pcb-dark.svg">
+    <img src="docs/assets/front/chat2pcb-light.svg" alt="Chat2PCB" width="382">
+  </picture>
+</p>
 
-告诉 **Codex、Claude Code 或 DeepSeek Harness** 要接哪些器件、板子有多大、接口放哪边。Chat2PCB 会在嘉立创 EDA 专业版中生成可编辑的原理图和双层 PCB，布线后重开工程，核对打样文件。目前支持部分低压小板。
+<h3 align="center">跟 AI 说清电路需求，在嘉立创 EDA 专业版里继续编辑原理图和 PCB。</h3>
 
-**[下载预览版](https://github.com/aning0922/chat2pcb/releases/download/v0.12.0-alpha.3/chat2pcb-0.12.0-alpha.3-runtime.zip)** · [快速开始](#快速开始) · [接入助手](#接入助手) · [走线实例](#同一块板少用两个过孔) · [English](README.md)
+<p align="center">
+  <a href="https://aning0922.github.io/chat2pcb/?lang=zh" title="交互演示">
+    <picture>
+      <source media="(max-width: 560px)" srcset="docs/assets/front/panel-mobile-zh.webp">
+      <img src="docs/assets/front/panel-zh.webp" alt="ATtiny404 示意装配和两层走线。板框 60 × 46 mm，上边接 I²C 传感器，下边接 SPI 屏幕。" width="100%">
+    </picture>
+  </a>
+</p>
 
-| ATtiny404<br>双总线面板 | CH32V003<br>采集板 | ATtiny1604<br>共用 I²C |
-| :---: | :---: | :---: |
-| ![ATtiny404 · 双总线面板 装配渲染](docs/assets/boards/panel-assembly.jpg) | ![CH32V003 · 采集板 装配渲染](docs/assets/boards/riscv-assembly.jpg) | ![ATtiny1604 · 共用 I²C 装配渲染](docs/assets/boards/shared-assembly.jpg) |
-| 60×46 mm<br>18 个器件 | 56×42 mm<br>16 个器件 | 54×40 mm<br>16 个器件 |
-| [需求文件](examples/design-board/panel.json)<br>[原理图](docs/assets/boards/panel-schematic.png)／[PCB](docs/assets/boards/panel-pcb.png) | [需求文件](examples/design-board/riscv.json)<br>[原理图](docs/assets/boards/riscv-schematic.png)／[PCB](docs/assets/boards/riscv-pcb.png) | [需求文件](examples/design-board/shared.json)<br>[原理图](docs/assets/boards/shared-schematic.png)／[PCB](docs/assets/boards/shared-pcb.png) |
+<p align="center">
+  <strong>ATtiny404</strong> &nbsp;·&nbsp; <a href="examples/design-board/panel.json">需求</a> &nbsp;→&nbsp; <a href="docs/assets/boards/panel-schematic.png">原理图</a> &nbsp;→&nbsp; <a href="docs/assets/boards/panel-pcb.png">PCB</a><br>
+  <sub>按贴片坐标与 Gerber 渲染。重开工程后 58 个引脚全部匹配，尚未做实物验证。</sub>
+</p>
 
-*点击需求文件可查看试算输入，点击图纸可放大查看原生导出图。装配图根据实际贴片坐标与制造文件渲染，器件外形简化，板色仅作示意。*
+<p align="center">
+  <strong><a href="https://aning0922.github.io/chat2pcb/?lang=zh">交互演示</a></strong> &nbsp;·&nbsp; <a href="https://github.com/aning0922/chat2pcb/releases/download/v0.12.0-alpha.3/chat2pcb-0.12.0-alpha.3-runtime.zip">下载预览版</a> &nbsp;·&nbsp; <a href="#快速开始">快速开始</a> &nbsp;·&nbsp; <a href="README.md">English</a>
+</p>
+
+<p align="center">用 <a href="#接入助手"><strong>Codex、Claude Code 或 DeepSeek Harness</strong></a> 说明板框尺寸和接口位置。先离线核对引脚和电流预算，再生成原理图、布线并复核打样文件。目前支持<a href="#示例图库">部分低压双层板</a>。</p>
+
+## 跟着一根时钟线看完整流程
+
+原理图里的 SCK 从主控 U1 的 13 脚接到屏幕接口 J4 的 2 脚。看它怎样从顶层穿过一个过孔，在底层走到屏幕接口，全长 **15.62 mm**。
+
+<p align="center">
+  <a href="https://aning0922.github.io/chat2pcb/?lang=zh" title="交互演示">
+    <picture>
+      <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/front/panel-demo-zh-still.webp">
+      <img width="100%" src="docs/assets/front/panel-demo-zh.webp" alt="ATtiny404 从需求到打样资料的六步回放，SCK 从 U1.13 经一个过孔连到 J4.2。">
+    </picture>
+  </a>
+</p>
+
+[点选焊盘或走线，逐条查看 17 个网络](https://aning0922.github.io/chat2pcb/?lang=zh#inspect)。这段 18 秒动画根据示例的原生图纸和重开后的布线数据制作，实际设计用时更长。查看[静态走线图](docs/assets/front/panel-demo-zh-still.webp)或[完整复核过程](docs/validation.md#board-gallery)。
 
 ## 快速开始
 
-在 macOS 上试算左边的 **ATtiny404 面板**。安装 **Node.js 20 或更新版本**，完整解压[运行包](https://github.com/aning0922/chat2pcb/releases/tag/v0.12.0-alpha.3)，在解压目录打开终端。以下命令可以离线运行，无需编辑器、账号或 AI 助手。
+在 macOS 上试算上图中的 **ATtiny404 面板**。安装 **Node.js 20 或更新版本**，完整解压[运行包](https://github.com/aning0922/chat2pcb/releases/tag/v0.12.0-alpha.3)，在解压目录打开终端。以下命令可以离线运行，无需编辑器、账号或 AI 助手。
 
 ```sh
 ./jlc-eda design-board examples/design-board/panel.json
@@ -72,7 +102,7 @@ npm run build
 | `source` | 在新工程中查看原理图和未布线的 PCB，打开 `source.html` 核对料号和封装。 |
 | `run` | 打开 `result.html` 查看选中的布局、可编辑工程、Gerber、NC 钻孔、BOM 和贴片坐标。 |
 
-下面是面板布线完成后的图纸。屏幕时钟线从 **U1 的 13 脚到 J4 的 2 脚**，实际走线 **15.62 mm**，经过 1 个过孔。两条 I²C 信号线到 J3 都没有换层。
+两条 I²C 信号线到 J3 都没有换层。
 
 | ATtiny404 原理图 | PCB 布线图 |
 | :---: | :---: |
@@ -101,6 +131,16 @@ U2 把 5 V 输入稳压到 3.3 V。J3 的传感器与 J4 的屏幕共用 SDA、S
 | ![ATtiny1604 原理图原生导出](docs/assets/boards/shared-schematic.png) | ![ATtiny1604 双层布线与铺地](docs/assets/boards/shared-pcb.png) |
 
 </details>
+
+## 示例图库
+
+| ATtiny404<br>双总线面板 | CH32V003<br>采集板 | ATtiny1604<br>共用 I²C |
+| :---: | :---: | :---: |
+| ![ATtiny404 · 双总线面板 装配渲染](docs/assets/boards/panel-assembly.jpg) | ![CH32V003 · 采集板 装配渲染](docs/assets/boards/riscv-assembly.jpg) | ![ATtiny1604 · 共用 I²C 装配渲染](docs/assets/boards/shared-assembly.jpg) |
+| 60×46 mm<br>18 个器件 | 56×42 mm<br>16 个器件 | 54×40 mm<br>16 个器件 |
+| [需求文件](examples/design-board/panel.json)<br>[原理图](docs/assets/boards/panel-schematic.png)／[PCB](docs/assets/boards/panel-pcb.png) | [需求文件](examples/design-board/riscv.json)<br>[原理图](docs/assets/boards/riscv-schematic.png)／[PCB](docs/assets/boards/riscv-pcb.png) | [需求文件](examples/design-board/shared.json)<br>[原理图](docs/assets/boards/shared-schematic.png)／[PCB](docs/assets/boards/shared-pcb.png) |
+
+*点击需求文件可查看试算输入，点击图纸可放大查看原生导出图。装配图根据实际贴片坐标与制造文件渲染，器件外形简化，板色仅作示意。*
 
 ## 同一块板，少用两个过孔
 

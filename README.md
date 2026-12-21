@@ -1,20 +1,50 @@
-# Chat2PCB — AI PCB Design for JLCEDA Pro
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/front/chat2pcb-dark.svg">
+    <img src="docs/assets/front/chat2pcb-light.svg" alt="Chat2PCB" width="382">
+  </picture>
+</p>
 
-Tell **Codex, Claude Code or DeepSeek Harness** what to connect and where it needs to fit. Chat2PCB builds an editable schematic and two-layer PCB for supported low-voltage circuits, then checks the saved design against the fabrication files.
+<h3 align="center">Describe a circuit to your AI agent. Get a PCB you can edit in JLCEDA Pro.</h3>
 
-**[Download Alpha for macOS](https://github.com/aning0922/chat2pcb/releases/download/v0.12.0-alpha.3/chat2pcb-0.12.0-alpha.3-runtime.zip)** · [Quick start](#quick-start) · [Connect an agent](#connect-an-agent) · [Routing example](#two-fewer-vias-on-the-same-board) · [简体中文](README.zh-CN.md)
+<p align="center">
+  <a href="https://aning0922.github.io/chat2pcb/" title="Live demo">
+    <picture>
+      <source media="(max-width: 560px)" srcset="docs/assets/front/panel-mobile.webp">
+      <img src="docs/assets/front/panel.webp" alt="ATtiny404 panel with simplified parts and both routing layers. The 60 × 46 mm board has an I²C sensor header at the top and an SPI display header at the bottom." width="100%">
+    </picture>
+  </a>
+</p>
 
-| ATtiny404<br>Sensor panel | CH32V003<br>RISC-V | ATtiny1604<br>Shared I²C |
-| :---: | :---: | :---: |
-| ![ATtiny404 · Sensor panel assembly render](docs/assets/boards/panel-assembly.jpg) | ![CH32V003 · RISC-V assembly render](docs/assets/boards/riscv-assembly.jpg) | ![ATtiny1604 · Shared I²C assembly render](docs/assets/boards/shared-assembly.jpg) |
-| 60 × 46 mm<br>18 parts | 56 × 42 mm<br>16 parts | 54 × 40 mm<br>16 parts |
-| [Brief](examples/design-board/panel.json) · [Schematic](docs/assets/boards/panel-schematic.png) · [PCB](docs/assets/boards/panel-pcb.png) | [Brief](examples/design-board/riscv.json) · [Schematic](docs/assets/boards/riscv-schematic.png) · [PCB](docs/assets/boards/riscv-pcb.png) | [Brief](examples/design-board/shared.json) · [Schematic](docs/assets/boards/shared-schematic.png) · [PCB](docs/assets/boards/shared-pcb.png) |
+<p align="center">
+  <strong>ATtiny404</strong> &nbsp;·&nbsp; <a href="examples/design-board/panel.json">Brief</a> &nbsp;→&nbsp; <a href="docs/assets/boards/panel-schematic.png">Schematic</a> &nbsp;→&nbsp; <a href="docs/assets/boards/panel-pcb.png">PCB</a><br>
+  <sub>Rendered from placement data and Gerbers. All 58 pins matched in software. Hardware untested.</sub>
+</p>
 
-*Open a brief to try it, or a drawing to see the JLCEDA Pro export. The 3D renders use actual placement and fabrication data with simplified parts and illustrative colors.*
+<p align="center">
+  <strong><a href="https://aning0922.github.io/chat2pcb/">Live&nbsp;demo</a></strong> &nbsp;·&nbsp; <a href="https://github.com/aning0922/chat2pcb/releases/download/v0.12.0-alpha.3/chat2pcb-0.12.0-alpha.3-runtime.zip">Download</a> &nbsp;·&nbsp; <a href="#quick-start">Quick&nbsp;start</a> &nbsp;·&nbsp; <a href="README.zh-CN.md">简体中文</a>
+</p>
+
+<p align="center">Give <a href="#connect-an-agent"><strong>Codex, Claude Code or DeepSeek Harness</strong></a> your board dimensions and connector positions. Check the pins and power budget offline. For <a href="#board-gallery">supported low-voltage designs</a>, Chat2PCB generates the schematic, routes a two-layer PCB and checks the fabrication files.</p>
+
+## Follow the display clock
+
+SCK connects pin 13 on the controller (U1) to pin 2 on the display header (J4). The **15.62 mm** trace starts on the top layer and passes through one via to reach the bottom.
+
+<p align="center">
+  <a href="https://aning0922.github.io/chat2pcb/" title="Live demo">
+    <picture>
+      <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/front/panel-demo-still.webp">
+      <img width="100%" src="docs/assets/front/panel-demo.webp" alt="Six steps from a panel brief to fabrication files, highlighting SCK from U1.13 through one via to J4.2.">
+    </picture>
+  </a>
+</p>
+
+[Inspect all 17 nets](https://aning0922.github.io/chat2pcb/#inspect) by selecting a pad or trace. This 18-second replay uses native exports and saved routes. Timing is illustrative. [View the still](docs/assets/front/panel-demo-still.webp) · [See the checks](docs/validation.md#board-gallery)
 
 ## Quick start
 
-Try the **ATtiny404 panel** with Node.js 20+. Unpack the [runtime ZIP](https://github.com/aning0922/chat2pcb/releases/tag/v0.12.0-alpha.3), open a terminal in the extracted folder and run this offline command. No editor, account or agent is required.
+Try the **ATtiny404 panel** on macOS with Node.js 20+. Unpack the [runtime ZIP](https://github.com/aning0922/chat2pcb/releases/tag/v0.12.0-alpha.3), open a terminal in the extracted folder and run this offline command. No editor, account or agent is required.
 
 ```sh
 ./jlc-eda design-board examples/design-board/panel.json
@@ -72,7 +102,7 @@ For editor work, check that `jlc_eda_doctor` reports `0.12.0-alpha.3`, 37 tools 
 | `source` | Inspect the generated schematic and unrouted PCB in a new project. Review the library matches in `source.html`. |
 | `run` | Open `result.html` for the selected layout, editable project, Gerbers, NC drills, BOM and pick-and-place files. |
 
-Here is the panel after routing. The SPI clock from **U1 pin 13 to J4 pin 2** measures **15.62 mm** with one via. Both I²C lines reach J3 without changing layers.
+Both I²C lines reach J3 without changing layers.
 
 | ATtiny404 schematic | Routed PCB |
 | :---: | :---: |
@@ -101,6 +131,16 @@ U2 regulates the 5 V input to 3.3 V. The sensor at J3 and display at J4 share SD
 | ![ATtiny1604 schematic exported from JLCEDA Pro](docs/assets/boards/shared-schematic.png) | ![ATtiny1604 routed two-layer PCB with ground pours](docs/assets/boards/shared-pcb.png) |
 
 </details>
+
+## Board gallery
+
+| ATtiny404<br>Sensor panel | CH32V003<br>RISC-V | ATtiny1604<br>Shared I²C |
+| :---: | :---: | :---: |
+| ![ATtiny404 · Sensor panel assembly render](docs/assets/boards/panel-assembly.jpg) | ![CH32V003 · RISC-V assembly render](docs/assets/boards/riscv-assembly.jpg) | ![ATtiny1604 · Shared I²C assembly render](docs/assets/boards/shared-assembly.jpg) |
+| 60 × 46 mm<br>18 parts | 56 × 42 mm<br>16 parts | 54 × 40 mm<br>16 parts |
+| [Brief](examples/design-board/panel.json) · [Schematic](docs/assets/boards/panel-schematic.png) · [PCB](docs/assets/boards/panel-pcb.png) | [Brief](examples/design-board/riscv.json) · [Schematic](docs/assets/boards/riscv-schematic.png) · [PCB](docs/assets/boards/riscv-pcb.png) | [Brief](examples/design-board/shared.json) · [Schematic](docs/assets/boards/shared-schematic.png) · [PCB](docs/assets/boards/shared-pcb.png) |
+
+*Open a brief to try it, or a drawing to see the JLCEDA Pro export. The 3D renders use actual placement and fabrication data with simplified parts and illustrative colors.*
 
 ## Two fewer vias on the same board
 

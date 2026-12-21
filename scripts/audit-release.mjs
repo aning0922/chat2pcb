@@ -9,12 +9,12 @@ for(const name of new Set([...allow.source,...allow.runtimeRoot,...allow.runtime
  const file=path.resolve(root,name);if(!file.startsWith(root+path.sep))throw Error('Outside package root');
  const s=await lstat(file);if(!s.isFile()||s.isSymbolicLink())throw Error('Unsafe file: '+name);
  const b=await readFile(file);
- if(/^docs\/assets\/boards\/[a-z0-9-]+\.(png|jpg)$/.test(name)){
-  // Only the exact drawing exports and renders reviewed for publication may be binary.
+ if(/^docs\/assets\/(boards\/[a-z0-9-]+\.(png|jpg)|front\/[a-z0-9-]+\.(webp|svg))$/.test(name)){
+  // Only exact reviewed artwork can bypass the text-only rule.
   if(createHash('sha256').update(b).digest('hex')!==allow.reviewedImages[name]){
    findings.push({path:name,kind:'unreviewed-image'});
   }
-  continue;
+  if (!name.endsWith('.svg')) continue;
  }
  if(b.includes(0))findings.push({path:name,kind:'binary'});
  const lines=b.toString('utf8').split('\n');for(const [i,line]of lines.entries())for(const [kind,re]of patterns)if(re.test(line))findings.push({path:name,line:i+1,kind});
